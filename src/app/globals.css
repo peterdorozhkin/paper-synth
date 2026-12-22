@@ -232,9 +232,11 @@ a {
 }
 
 .brand-name {
-  font-weight: 800;
-  font-size: 19px;
-  letter-spacing: -0.035em;
+  font: 600 16px/1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  word-spacing: .12em;
+  white-space: nowrap;
 }
 
 .topbar-nav {
@@ -3394,7 +3396,7 @@ a {
   .top-link { padding-inline: 5px; }
 
   .brand-name {
-    font-size: 18px;
+    font-size: 14px;
   }
 
   .ctl-swing {
@@ -4241,7 +4243,7 @@ body { background-image: none; }
 .mode-switch { padding: 2px; }
 .mode-bar { gap: 8px; }
 .topbar { height: 58px; }
-.brand-name { letter-spacing: -.055em; }
+
 .flow-hand { font: 11px var(--font-mono); transform: none; }
 @media (min-width: 1121px) and (max-width: 1270px) {
   .play-btn-kbd, .transport-divider { display: none; }
@@ -4318,7 +4320,7 @@ body { background-image: none; }
   .library-tools > button { padding-inline: 5px; }
   .mode-tab { padding-inline: 7px; }
   .brand { gap: 4px; }
-  .brand-name { font-size: 16px; }
+  .brand-name { font-size: 13px; }
 }
 
 .foot-links .instagram-link { width: 36px; height: 36px; justify-content: center; }
@@ -4383,3 +4385,53 @@ body { background-image: none; }
 .step-count::-webkit-outer-spin-button { appearance: none; margin: 0; }
 .ctl-steps .seg-btn { font-size: 16px; min-width: 32px; }
 .ctl-steps .seg-btn:disabled { opacity: .35; cursor: default; }
+
+/* Interchangeable knob finish, independent of the light/dark theme. */
+.knob-skin {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.knob-skin .seg:not(.seg-kit) { width: auto; }
+.knob-skin .seg-btn { min-height: 28px; padding-inline: 10px; }
+
+[data-knob-skin="silver"] .knob-skirt {
+  inset: 3%;
+  background: linear-gradient(130deg, #ffffff35, transparent 38%, #0008 85%),
+    repeating-conic-gradient(from -5deg, #07090c 0deg 4deg, #414347 6deg,
+      #242629 10deg, #121417 14deg 23deg, #030405 27deg 30deg);
+  box-shadow: inset 0 1px 1px #fff3, 0 2px 0 #08090b, 1px 5px 5px #0007;
+}
+
+[data-knob-skin="silver"] .knob-skirt::before {
+  inset: 4% 7% 10%;
+  background: linear-gradient(115deg, #ffffff1f, #0002 50%, #0009),
+    repeating-conic-gradient(from -7deg, #111316 0deg 4deg, #373a3d 6deg,
+      #15171a 9deg 23deg, #090a0d 26deg 30deg);
+  box-shadow: inset 0 1px 1px #fff4, 0 1px 2px #000b;
+}
+
+/* The brushed cap stays lit from above while the pointer rotates. */
+[data-knob-skin="silver"] .knob-skirt::after {
+  content: "";
+  position: absolute;
+  inset: 24% 27% 30%;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle, #fff1 0 .45px, #0000000a .65px 1px),
+    conic-gradient(from -24deg, #f8fafc, #a4a9b0 13%, #f8fafc 25%,
+      #c3c6cd 37%, #fcfdff 50%, #959ca3 64%, #eef0f4 75%, #aeb4bb 87%, #f8fafc);
+  box-shadow: 0 0 0 1px #0b0c0e, inset 0 1px 1px #fff, inset 0 -1px 1px #777e85, 0 1px 2px #000a;
+  pointer-events: none;
+}
+
+[data-knob-skin="silver"] .knob-rotor { inset: 4% 7% 10%; }
+[data-knob-skin="silver"] .knob-indicator {
+  top: -4%;
+  height: 28%;
+  background: white;
+  box-shadow: 0 0 0 1px #0009;
+}
+
+[data-knob-skin="silver"] .knob-ticks i:nth-child(6) { background: var(--ink); }

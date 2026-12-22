@@ -52,6 +52,7 @@ const ScannerModal = dynamic(() => import("./scanner/ScannerModal").then(mod => 
 const InfoModal = dynamic(() => import("./InfoModal").then(mod => mod.InfoModal));
 
 const STORAGE_KEY = "papersynth.studio.v1";
+const SKIN_KEY = "papersynth.knob-skin.v1";
 
 const SCAN_ART_ROWS: number[][] = [
   [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0],
@@ -68,6 +69,7 @@ export function Studio() {
   const [page, setPage] = useState<Page>(() => createSeedPage());
   const [mode, setMode] = useState<StudioMode>("live");
   const [song, setSong] = useState<Song>(() => createSeedSong());
+  const [silver, setSilver] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [startingAudio, setStartingAudio] = useState(false);
@@ -100,6 +102,7 @@ export function Studio() {
     let restoredSection: string | undefined;
     const restoredMutes = emptyMutes();
     try {
+      setSilver(window.localStorage.getItem(SKIN_KEY) === "silver");
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as {
@@ -577,7 +580,7 @@ export function Studio() {
   const kit = KITS[displayPage.kit];
 
   return (
-    <div className="app">
+    <div className="app" data-knob-skin={silver ? "silver" : "classic"}>
       <header className="topbar">
         <a className="brand" href="#top" aria-label="neon tibet — back to top">
           <Logo className="brand-name" />
@@ -757,6 +760,15 @@ export function Studio() {
 
           <aside className="rail" aria-label="Sound and scanner">
             <SoundPanel
+              silver={silver}
+              onSkinChange={useSilver => {
+                setSilver(useSilver);
+                try {
+                  window.localStorage.setItem(SKIN_KEY, useSilver ? "silver" : "classic");
+                } catch {
+                  // The selected finish still applies for this session.
+                }
+              }}
               trackId={selectedTrack}
               settings={selectedSettings}
               trackDefault={defaultSettings[selectedTrack]}
