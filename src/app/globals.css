@@ -4590,3 +4590,13 @@ body { background-image: none; }
   box-shadow: inset 0 -2px 0 #0002, 0 0 7px #d84b4e36;
 }
 :root[data-theme="dark"] .app[data-knob-skin="silver"] .step.is-active:hover { background: #e85d60; }
+
+/* The transport retains its own green hardware lamp in Default. */
+.app[data-knob-skin="silver"] .play-btn .play-btn-icon {
+  background: #76c247; color: #10200c;
+  box-shadow: 0 0 5px #76c24745;
+}
+.app[data-knob-skin="silver"] .play-btn.is-playing .play-btn-icon {
+  background: #91db54; color: #10200c;
+  box-shadow: 0 0 9px #91db5466;
+}
