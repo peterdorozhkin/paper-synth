@@ -36,14 +36,20 @@ import {
   type TrackId,
   type TrackSettings,
 } from "@/lib/types";
-import { InfoModal } from "./InfoModal";
+import { Collection } from "./Collection";
+import dynamic from "next/dynamic";
+import { instagram, withBasePath } from "@/lib/site";
 import { Logo } from "./Logo";
-import { ScannerModal, type ScanApplyResult } from "./scanner/ScannerModal";
+import { Signal } from "./Signal";
+import type { ScanApplyResult } from "./scanner/ScannerModal";
 import { Sequencer } from "./Sequencer";
 import { SongPanel } from "./SongPanel";
 import { ThemeToggle } from "./ThemeToggle";
 import { SoundPanel } from "./SoundPanel";
 import { Transport } from "./Transport";
+
+const ScannerModal = dynamic(() => import("./scanner/ScannerModal").then(mod => mod.ScannerModal));
+const InfoModal = dynamic(() => import("./InfoModal").then(mod => mod.InfoModal));
 
 const STORAGE_KEY = "papersynth.studio.v1";
 
@@ -55,7 +61,7 @@ const SCAN_ART_ROWS: number[][] = [
 
 interface ScannerState {
   open: boolean;
-  mode: "camera" | "demo" | "song-demo";
+  mode: "camera" | "demo";
 }
 
 export function Studio() {
@@ -66,7 +72,7 @@ export function Studio() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentStep, setCurrentStep] = useState(-1);
   const [currentSection, setCurrentSection] = useState(0);
-  const [selectedSection, setSelectedSection] = useState("A");
+  const [selectedSection, setSelectedSection] = useState("1");
   const [selectedTrack, setSelectedTrack] = useState<TrackId>("kick");
   const [mutes, setMutes] = useState<MuteMap>(() => emptyMutes());
   const [scanner, setScanner] = useState<ScannerState>({ open: false, mode: "camera" });
@@ -98,7 +104,7 @@ export function Studio() {
         const restoredSong = sanitizeStoredSong(parsed?.song);
         if (restoredSong) {
           setSong(restoredSong);
-          setSelectedSection(restoredSong.sections[0]?.letter ?? "A");
+          setSelectedSection(restoredSong.sections[0]?.letter ?? "1");
         }
         if (parsed?.mode === "song" && restoredSong) {
           setMode("song");
@@ -213,7 +219,7 @@ export function Studio() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.code !== "Space" || event.repeat) return;
-      if (scanner.open || showInfo) return;
+      if (scanner.open || showInfo || document.querySelector("dialog[open]")) return;
       const target = event.target as HTMLElement | null;
       if (target) {
         const tag = target.tagName;
@@ -420,7 +426,7 @@ export function Studio() {
         const nextSong = songFromScan(result.song);
         setSong(nextSong);
         setMode("song");
-        setSelectedSection(nextSong.sections[0]?.letter ?? "A");
+        setSelectedSection(nextSong.sections[0]?.letter ?? "1");
         setCurrentSection(0);
         updatePage((previous) => ({
           ...previous,
@@ -448,7 +454,7 @@ export function Studio() {
       setMode(next);
       if (next === "song") {
         const firstLetter =
-          song.arrangement[0] ?? song.sections[0]?.letter ?? "A";
+          song.arrangement[0] ?? song.sections[0]?.letter ?? "1";
         setSelectedSection(firstLetter);
         setCurrentSection(0);
       }
@@ -504,63 +510,33 @@ export function Studio() {
   return (
     <div className="app">
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="paper synth — back to top">
-          <Logo size={28} className="brand-logo" />
-          <span className="brand-name">paper synth</span>
-          <span className="brand-beta">β</span>
+        <a className="brand" href="#top" aria-label="paper synth. — back to top">
+          <Logo size={31} className="brand-logo" />
+          <span className="brand-name">paper synth.</span>
         </a>
 
-        <div className="topbar-meta" aria-hidden="true">
-          <span>PAPER DRUM MACHINE</span>
-          <i />
-          <span>8 VOICES</span>
-          <i />
-          <span>100% IN BROWSER</span>
-        </div>
-
         <nav className="topbar-nav" aria-label="Main navigation">
-          <button type="button" className="top-link" onClick={openInfo}>
+          <button type="button" className="top-link" aria-label="How it works" onClick={openInfo}>
             <CircleHelp size={15} />
             <span>How it works</span>
           </button>
-          <a className="top-link" href="/template" target="_blank" rel="noreferrer">
+          <a className="top-link" aria-label="Template" href={withBasePath("/template/")} target="_blank" rel="noreferrer">
             <Printer size={15} />
             <span>Template</span>
           </a>
-          <ThemeToggle />
-          <button
-            type="button"
-            className="scan-cta"
-            onClick={() => openScanner("camera")}
-          >
-            <Camera size={16} />
-            Scan
-          </button>
+          <ThemeToggle compact />
         </nav>
       </header>
 
       <main className="shell" id="top">
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-copy">
-            <p className="eyebrow hero-eyebrow">
-              <span className="eyebrow-line" aria-hidden="true" />
-              PAPER DRUM MACHINE
-              <span className="eyebrow-sep">·</span>
-              V0.1
-            </p>
-            <h1 id="hero-title">
-              paper{" "}
-              <span>
-                <mark>synth.</mark>
-              </span>
-            </h1>
+            <h1 id="hero-title">paper <mark>synth.</mark></h1>
+            <p className="byline"><em>An instrument by Neon Tibet</em></p>
           </div>
-
+          <Signal engineRef={engineRef} />
           <div className="hero-side">
-            <p>
-              Draw steps into the squares and write tempo, swing and patch by hand.
-              Your camera reads the page and turns it into a beat — right in the browser.
-            </p>
+            <p>Draw a rhythm on paper. Scan it to hear the beat.</p>
             <div className="hero-actions">
               <button
                 type="button"
@@ -569,14 +545,13 @@ export function Studio() {
               >
                 <Camera size={17} />
                 Scan a page
-                <ArrowUpRight size={17} />
               </button>
               <button
                 type="button"
                 className="hero-secondary"
                 onClick={() => openScanner("demo")}
               >
-                Try demo photo
+                {mode === "song" ? "Song demo" : "Try demo"}
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -606,11 +581,32 @@ export function Studio() {
                   SONG
                 </button>
               </div>
-              <span className="mode-hint">
-                {mode === "live"
-                  ? "LIVE — one sheet, one looping pattern"
-                  : "SONG — multiple patterns A · B · C in play order"}
-              </span>
+              <Collection
+                page={displayPage}
+                song={mode === "song" ? song : null}
+                section={selectedSection}
+                mutes={mutes}
+                notify={showToast}
+                onLoad={entry => {
+                  engineRef.current?.stop();
+                  setIsPlaying(false);
+                  setCurrentStep(-1);
+                  setCurrentSection(0);
+                  setMutes(entry.mutes);
+                  if (entry.song) {
+                    const restored = entry.song;
+                    setSong({ ...restored, id: crypto.randomUUID() });
+                    setSelectedSection(restored.arrangement[0] ?? "1");
+                    setMode("song");
+                    const { drive, space, trackSettings } = entry.page;
+                    setPage(prev => ({ ...prev, drive, space, trackSettings }));
+                  } else {
+                    setPage(entry.page);
+                    setMode("live");
+                  }
+                  showToast(`Opened “${(entry.song ?? entry.page).title}”`);
+                }}
+              />
             </div>
 
             <Transport
@@ -629,6 +625,7 @@ export function Studio() {
 
             {mode === "song" ? (
               <SongPanel
+                key={song.id}
                 song={song}
                 selectedLetter={selectedSection}
                 playingLetter={playingLetter}
@@ -653,7 +650,7 @@ export function Studio() {
 
             <section className="flow-card card" aria-label="How it works">
               <div className="flow-head">
-                <span className="eyebrow">THREE STEPS</span>
+                <h2 className="eyebrow">Free online drum machine</h2>
                 <span className="flow-hand" aria-hidden="true">
                   paper → scanner → beat
                 </span>
@@ -662,31 +659,22 @@ export function Studio() {
                 <li>
                   <b>01</b>
                   <div>
-                    <strong>Draw a beat</strong>
-                    <span>
-                      Fill cells in the 8 × 16 grid. Above the grid write BPM, SWING, STEPS
-                      and PATCH.
-                    </span>
+                    <strong>Scan a hand-drawn beat</strong>
+                    <span>Fill in a grid on paper. Use Scan a page to take a photo or upload one. Check the tempo and steps before you play.</span>
                   </div>
                 </li>
                 <li>
                   <b>02</b>
                   <div>
-                    <strong>Capture the page</strong>
-                    <span>
-                      Use the camera or a photo: grid corners, cells and config can all be
-                      adjusted before launch.
-                    </span>
+                    <strong>Shape the drum sounds</strong>
+                    <span>Click a step to edit the rhythm. Select a voice in the virtual drum synth to tune the kick, shorten a snare or pan the hi-hats.</span>
                   </div>
                 </li>
                 <li>
                   <b>03</b>
                   <div>
-                    <strong>Press play</strong>
-                    <span>
-                      Hit Space or PLAY. Click a cell to toggle a step; the Sound panel
-                      shapes each voice.
-                    </span>
+                    <strong>Export WAV or MIDI</strong>
+                    <span>Download a stereo WAV loop with effects or a MIDI file with editable notes. In Song mode, export the full arrangement or one pattern.</span>
                   </div>
                 </li>
               </ol>
@@ -762,15 +750,7 @@ export function Studio() {
                     className="scan-card-demo"
                     onClick={() => openScanner("demo")}
                   >
-                    Try the demo page
-                    <ArrowUpRight size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="scan-card-demo"
-                    onClick={() => openScanner("song-demo")}
-                  >
-                    Try the demo song
+                    {mode === "song" ? "Try the demo song" : "Try the demo pattern"}
                     <ArrowUpRight size={14} />
                   </button>
                 </div>
@@ -782,11 +762,21 @@ export function Studio() {
         <footer className="site-foot">
           <div className="foot-brand">
             <Logo size={18} />
-            <span>paper synth</span>
+            <span>paper synth.</span>
           </div>
-          <p>Paper sounds louder. Your page is stored locally in your browser.</p>
+          <p>An instrument by Neon Tibet</p>
           <div className="foot-links">
-            <a href="/template" target="_blank" rel="noreferrer">
+            <a href={withBasePath("/ru/")} lang="ru" hrefLang="ru">На русском</a>
+            <a href={instagram} aria-label="Instagram @petya_dorozhkin" title="@petya_dorozhkin"
+              target="_blank" rel="noopener noreferrer" className="instagram-link">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4.25" />
+                <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none" />
+              </svg>
+            </a>
+            <a href={withBasePath("/template/")} target="_blank" rel="noreferrer">
               Printable template
               <ArrowUpRight size={12} />
             </a>
@@ -800,6 +790,7 @@ export function Studio() {
       {scanner.open ? (
         <ScannerModal
           autoStart={scanner.mode}
+          songMode={mode === "song"}
           initialConfig={{
             bpm: displayPage.bpm,
             swing: displayPage.swing,

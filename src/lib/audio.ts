@@ -253,7 +253,7 @@ function makeDriveCurve(amount: number): Float32Array<ArrayBuffer> {
 }
 
 export class DrumEngine {
-  private ctx: AudioContext | null = null;
+  private ctx: AudioContext | OfflineAudioContext | null = null;
   private data: EngineData;
   private onStep: (step: number, section?: number) => void;
 
@@ -300,6 +300,35 @@ export class DrumEngine {
     this.onStep = onStep;
   }
 
+  /** Render the same voices and effects as live playback, without touching its clock. */
+  static async render(data: EngineData) {
+    const rate = 44100;
+    const sections = data.song ?? [data];
+    const stepDuration = 15 / data.bpm;
+    const duration = sections.reduce((sum, section) => sum + section.steps, 0) * stepDuration;
+    // Pre-roll a cycle for loops, so delay and reverb carry across the seam.
+    const start = data.song ? 0.2 : duration + 0.2;
+    const tail = data.song ? Math.max(2, KIT_SYNTH[data.kit].reverbSeconds) : 0;
+    const offset = Math.round(start * rate);
+    const length = Math.round((duration + tail) * rate);
+    const context = new OfflineAudioContext(2, offset + length, rate);
+    const engine = new DrumEngine(data, () => {});
+    engine.ctx = context;
+    engine.buildGraph(context);
+    const schedule = (base: number) => {
+      let cursor = 0;
+      for (const section of sections) {
+        for (let step = 0; step < section.steps; step++) {
+          engine.scheduleStep(step, base + cursor * stepDuration, section.pattern, section.steps);
+          cursor++;
+        }
+      }
+    };
+    if (!data.song) schedule(0.2);
+    schedule(start);
+    return { audio: await context.startRendering(), offset, length };
+  }
+
   get isPlaying(): boolean {
     return this.playing;
   }
@@ -319,6 +348,7 @@ export class DrumEngine {
       this.ctx = new Ctor({ latencyHint: "interactive" });
       this.buildGraph(this.ctx);
     }
+    if (!("close" in this.ctx)) throw new Error("Offline engine");
     if (this.ctx.state === "suspended") {
       await this.ctx.resume();
     }
@@ -359,6 +389,11 @@ export class DrumEngine {
     this.triggerTrack(track, t, 1, true);
   }
 
+  readSpectrum(bins: Uint8Array<ArrayBuffer>): void {
+    if (this.analyser) this.analyser.getByteFrequencyData(bins);
+    else bins.fill(0);
+  }
+
   getLevel(): number {
     if (!this.analyser || !this.levelBuffer) return 0;
     this.analyser.getFloatTimeDomainData(this.levelBuffer);
@@ -373,14 +408,14 @@ export class DrumEngine {
   destroy(): void {
     this.stop();
     if (this.ctx) {
-      void this.ctx.close();
+      if ("close" in this.ctx) void this.ctx.close();
       this.ctx = null;
     }
   }
 
   // ---------------------------------------------------------------- graph ---
 
-  private buildGraph(ctx: AudioContext): void {
+  private buildGraph(ctx: BaseAudioContext): void {
     this.noiseBuffer = makeWhiteNoise(ctx, 4);
     this.crackleBuffer = makeCrackle(ctx, 4);
     this.levelBuffer = new Float32Array(new ArrayBuffer(512 * 4));
@@ -649,7 +684,7 @@ export class DrumEngine {
   }
 
   private noiseSource(time: number, duration: number): AudioBufferSourceNode {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const buffer = this.noiseBuffer as AudioBuffer;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
@@ -659,7 +694,7 @@ export class DrumEngine {
   }
 
   private crackleSource(time: number, duration: number): AudioBufferSourceNode {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const buffer = this.crackleBuffer as AudioBuffer;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
@@ -675,7 +710,7 @@ export class DrumEngine {
     pitch: number,
     decayMul: number,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn.kick;
     const f = kit.kickF * pitch;
     const duration = Math.max(0.14, kit.kickDecay * decayMul);
@@ -731,7 +766,7 @@ export class DrumEngine {
     pitch: number,
     decayMul: number,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn.snare;
     const f = kit.snareF * pitch;
     const bodyDecay = Math.max(0.07, kit.snareDecay * 0.72 * decayMul);
@@ -805,7 +840,7 @@ export class DrumEngine {
     pitch: number,
     decayMul: number,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn.clap;
     const tailDecay = Math.max(0.12, kit.clapDecay * decayMul);
     const bursts = [0, 0.011, 0.023, 0.036];
@@ -853,7 +888,7 @@ export class DrumEngine {
     decayMul: number,
     open: boolean,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn[open ? "open" : "hat"];
     const decay = Math.max(
       open ? 0.1 : 0.02,
@@ -925,7 +960,7 @@ export class DrumEngine {
     pitch: number,
     decayMul: number,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn.rim;
     const f = kit.rimF * pitch;
     const decay = Math.max(0.04, kit.rimDecay * decayMul);
@@ -992,7 +1027,7 @@ export class DrumEngine {
     pitch: number,
     decayMul: number,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn.tom;
     const f = kit.tomF * pitch;
     const duration = Math.max(0.12, kit.tomDecay * decayMul);
@@ -1040,7 +1075,7 @@ export class DrumEngine {
     pitch: number,
     decayMul: number,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn.dust;
     const swell = 0.085;
     const tail = Math.max(0.24, kit.dustDecay * decayMul);

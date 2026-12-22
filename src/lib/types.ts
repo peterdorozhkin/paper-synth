@@ -72,7 +72,7 @@ export interface ScanConfig {
 
 export type StudioMode = "live" | "song";
 
-/** One lettered pattern inside a scanned song page. */
+/** One numbered pattern inside a scanned song page. */
 export interface SongSection {
   letter: string;
   pattern: Pattern;
@@ -80,7 +80,7 @@ export interface SongSection {
 }
 
 /**
- * A song made of lettered patterns (A, B, C …) plus an arrangement that says
+ * A song made of numbered patterns (1, 2, 3 …) plus an arrangement that says
  * in which order the patterns play. Patterns are assigned top-to-bottom on the
  * scanned page, exactly like the handwritten example.
  */
@@ -106,7 +106,7 @@ export interface ScanSong {
   arrangement: string[];
 }
 
-export const SONG_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+export const SONG_LETTERS = "123456789".split("");
 
 export function letterForIndex(index: number): string {
   return SONG_LETTERS[index] ?? SONG_LETTERS[SONG_LETTERS.length - 1];
@@ -120,7 +120,7 @@ export const SWING_MIN = 50;
 export const SWING_MAX = 75;
 
 /** Step counts offered as one-tap presets in the transport. */
-export const STEP_PRESETS = [16, 32, 48, 64] as const;
+export const STEP_PRESETS = [8, 16, 32, 48, 64] as const;
 
 export const TRACKS: TrackDef[] = [
   { id: "kick", name: "KICK", sound: "SUB", note: "Kick", hint: "Warm sub with a short click attack" },
@@ -183,7 +183,7 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 export function normalizeSteps(value: number): number {
-  const stepped = Math.round(value / 4) * 4;
+  const stepped = Math.round(value);
   return clamp(stepped, 4, MAX_STEPS);
 }
 

@@ -15,8 +15,8 @@ interface SongPanelProps {
 }
 
 /**
- * Song-mode arrangement editor: lettered patterns (A, B, C …) and the
- * handwritten-style playback order ("A A A A B C A").
+ * Song-mode arrangement editor: numbered patterns (1, 2, 3 …) and the
+ * handwritten-style playback order ("1 1 2 1 1").
  */
 export function SongPanel({
   song,
@@ -41,10 +41,10 @@ export function SongPanel({
   const available = new Set(song.sections.map((section) => section.letter));
 
   const handleArrangementInput = (raw: string) => {
-    const letters = raw.toUpperCase().match(/[A-Z]/g) ?? [];
+    const letters = raw.toUpperCase().match(/[0-9]/g) ?? [];
     const unknown = Array.from(new Set(letters.filter((letter) => !available.has(letter))));
     const valid = letters.filter((letter) => available.has(letter));
-    setDraft(raw.toUpperCase().replace(/[^A-Z\s,.\-|]/g, ""));
+    setDraft(raw.toUpperCase().replace(/[^0-9\s,.\-|]/g, ""));
     setInvalid(unknown);
     if (valid.length > 0) onArrangementChange(valid);
   };
@@ -75,10 +75,10 @@ export function SongPanel({
             className={`song-arrangement-input ${invalid.length > 0 ? "is-invalid" : ""}`}
             value={draft}
             onChange={(event) => handleArrangementInput(event.target.value)}
-            placeholder="A A A A B C A"
+            placeholder="1 1 2 1 1"
             spellCheck={false}
             autoComplete="off"
-            aria-label="Pattern order as letters"
+            aria-label="Pattern order as numbers"
           />
           <span className="song-field-hint">
             {invalid.length > 0 ? (
@@ -87,7 +87,7 @@ export function SongPanel({
                 {invalid.join(", ")} — pick from {Array.from(available).join(", ")}
               </>
             ) : (
-              "Letters follow the sheet top-to-bottom: A, B, C… Spaces and commas are optional."
+              "Numbers follow the sheet top-to-bottom: 1, 2, 3… Spaces and commas are optional."
             )}
           </span>
         </label>

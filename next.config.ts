@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH || "",
+  ...(process.env.PAPER_STATIC === "1"
+    ? { output: "export" as const, trailingSlash: true }
+    : { cacheComponents: true, partialPrefetching: true }),
   devIndicators: false,
   turbopack: {
     rules: {

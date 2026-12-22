@@ -5,7 +5,7 @@ import { Printer } from "lucide-react";
 import { TRACKS, pad2 } from "@/lib/types";
 import { Logo } from "./Logo";
 
-type TemplateSteps = 16 | 32;
+type TemplateSteps = 8 | 16 | 32;
 
 export function TemplateSheet() {
   const [steps, setSteps] = useState<TemplateSteps>(16);
@@ -26,7 +26,7 @@ export function TemplateSheet() {
     <div className="template-wrap">
       <div className="template-toolbar no-print">
         <div className="template-tabs" role="group" aria-label="Step count">
-          {([16, 32] as TemplateSteps[]).map((option) => (
+          {([8, 16, 32] as TemplateSteps[]).map((option) => (
             <button
               key={option}
               type="button"
@@ -54,7 +54,7 @@ export function TemplateSheet() {
         <header className="sheet-topline">
           <div className="sheet-brand">
             <Logo size={19} />
-            <b>paper synth</b>
+            <b>paper synth.</b>
             <span>paper drum machine</span>
           </div>
           <span className="sheet-serial">SHEET 01 · {steps} STEPS</span>

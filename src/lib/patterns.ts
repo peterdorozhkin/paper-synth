@@ -176,12 +176,12 @@ export function createSeedSong(): Song {
     kit: "dust",
     sections: [
       {
-        letter: "A",
+        letter: "1",
         pattern: clonePattern(SEED_PAGE.pattern),
         steps: 16,
       },
     ],
-    arrangement: ["A"],
+    arrangement: ["1"],
     source: "seed",
     createdAt: seedTime,
     updatedAt: seedTime,
@@ -223,10 +223,10 @@ export function songFromScan(scan: ScanSong): Song {
   };
 }
 
-/** Keeps only letters that actually exist as patterns. */
+/** Keeps only numbers that actually exist as patterns. */
 export function parseArrangement(text: string, available: string[]): string[] {
   const allowed = new Set(available);
-  return Array.from(text.toUpperCase().matchAll(/[A-Z]/g))
+  return Array.from(text.toUpperCase().matchAll(/[1-9]/g))
     .map((match) => match[0])
     .filter((letter) => allowed.has(letter));
 }
@@ -350,12 +350,9 @@ export function sanitizeStoredSong(value: unknown): Song | null {
       ? Math.min(max, Math.max(min, input))
       : fallback;
   const steps = normalizeStoredSteps(candidate.steps, base.steps);
-  const sections: SongSection[] = candidate.sections.slice(0, 12).map((raw, index) => {
+  const sections: SongSection[] = candidate.sections.slice(0, 9).map((raw, index) => {
     const section = (raw ?? {}) as Partial<SongSection>;
-    const letter =
-      typeof section.letter === "string" && /^[A-Z]$/.test(section.letter.toUpperCase())
-        ? section.letter.toUpperCase()
-        : letterForIndex(index);
+    const letter = letterForIndex(index);
     return {
       letter,
       pattern: sanitizePattern(section.pattern),
@@ -370,7 +367,7 @@ export function sanitizeStoredSong(value: unknown): Song | null {
       ? rawArrangement.split("")
       : [];
   const arrangement = arrangementSource
-    .map((letter) => (typeof letter === "string" ? letter.toUpperCase() : ""))
+    .map((letter) => (typeof letter === "string" ? letter.toUpperCase().replace(/[A-I]/g, c => String(c.charCodeAt(0) - 64)) : ""))
     .filter((letter) => available.has(letter));
   const kit = (["dust", "glass", "rain"] as const).includes(candidate.kit as KitId)
     ? (candidate.kit as KitId)
@@ -396,6 +393,6 @@ export function sanitizeStoredSong(value: unknown): Song | null {
 
 function normalizeStoredSteps(value: unknown, fallback: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
-  const rounded = Math.round(value / 4) * 4;
+  const rounded = Math.round(value);
   return Math.min(MAX_STEPS, Math.max(4, rounded));
 }

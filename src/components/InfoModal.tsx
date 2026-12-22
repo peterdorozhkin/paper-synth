@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { ArrowUpRight, Download, Printer, X } from "lucide-react";
+import { withBasePath } from "@/lib/site";
 import { Logo } from "./Logo";
 
 interface InfoModalProps {
@@ -39,7 +40,7 @@ export function InfoModal({ onClose }: InfoModalProps) {
         <div className="info-head">
           <div className="info-brand">
             <Logo size={22} />
-            <span>paper synth</span>
+            <span>paper synth.</span>
             <em>/ guide</em>
           </div>
           <button
@@ -67,7 +68,7 @@ export function InfoModal({ onClose }: InfoModalProps) {
             <div>
               <h3>Draw a beat</h3>
               <p>
-                The grid is 8 × 16 cells (or 32, 48, 64): rows are voices from KICK to DUST,
+                Draw up to 8 rows. Rows are voices from KICK to DUST,
                 columns are steps. Fill the active cells. Above the grid write the config:{" "}
                 <code>BPM 092</code>, <code>SWING 56</code>, <code>STEPS 16</code>,{" "}
                 <code>PATCH A</code>.
@@ -81,8 +82,8 @@ export function InfoModal({ onClose }: InfoModalProps) {
               <p>
                 Point your camera or upload a photo. The app finds the grid, counts the filled
                 cells and reads the handwritten config. Corner handles and fields can be fixed
-                by hand. Stack several grids on one sheet, label them A, B, C and write the
-                order like <code>A A A A B C A</code> to build a song.
+                by hand. Stack several grids on one sheet, number them from the top and write
+                <code>SONG: 11211</code> to build a song.
               </p>
             </div>
           </li>
@@ -116,16 +117,16 @@ export function InfoModal({ onClose }: InfoModalProps) {
         </div>
 
         <div className="info-actions">
-          <a className="info-btn info-btn--dark" href="/template" target="_blank" rel="noreferrer">
+          <a className="info-btn info-btn--dark" href={withBasePath("/template/")} target="_blank" rel="noreferrer">
             <Printer size={16} />
             Printable template
             <ArrowUpRight size={15} />
           </a>
-          <a className="info-btn" href="/demo-page.png" download>
+          <a className="info-btn" href={withBasePath("/demo-page.png")} download>
             <Download size={15} />
             Download demo page
           </a>
-          <a className="info-btn" href="/demo-song.png" download>
+          <a className="info-btn" href={withBasePath("/demo-song.png")} download>
             <Download size={15} />
             Download demo song
           </a>
