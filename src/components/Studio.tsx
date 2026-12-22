@@ -7,6 +7,7 @@ import {
   Camera,
   CircleHelp,
   Printer,
+  Palette,
 } from "lucide-react";
 import type { DrumEngine, EngineData, EngineSongSection } from "@/lib/audio";
 import { createStarterGroove, preserveLiveDraft, preserveSongDraft } from "@/lib/grooves";
@@ -15,6 +16,7 @@ import {
   createSeedPage,
   createSeedSong,
   defaultTrackSettings,
+  emptyPattern,
   emptyMutes,
   sanitizeStoredPage,
   sanitizeStoredSong,
@@ -40,7 +42,10 @@ import { Collection } from "./Collection";
 import dynamic from "next/dynamic";
 import { instagram } from "@/lib/site";
 import { Logo } from "./Logo";
+import { KeyboardPads } from "./KeyboardPads";
+import { AmbientField } from "./AmbientField";
 import { Signal } from "./Signal";
+import { RetroEqualizer } from "./RetroEqualizer";
 import type { ScanApplyResult } from "./scanner/ScannerModal";
 import { Sequencer } from "./Sequencer";
 import { SongPanel } from "./SongPanel";
@@ -72,6 +77,7 @@ export function Studio() {
   const [silver, setSilver] = useState(true);
   const [hydrated, setHydrated] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [recording, setRecording] = useState(false);
   const [startingAudio, setStartingAudio] = useState(false);
   const [currentSection, setCurrentSection] = useState(0);
   const [selectedSection, setSelectedSection] = useState("1");
@@ -87,6 +93,12 @@ export function Studio() {
   const playRequestRef = useRef(0);
   const playStartingRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleSkinChange = useCallback((useSilver: boolean) => {
+    setSilver(useSilver);
+    try { window.localStorage.setItem(SKIN_KEY, useSilver ? "silver" : "classic"); }
+    catch { /* The selected theme still applies for this session. */ }
+  }, []);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -228,6 +240,7 @@ export function Studio() {
     engineRef.current?.stop();
     setStartingAudio(false);
     setIsPlaying(false);
+    setRecording(false);
   }, []);
 
   const togglePlay = useCallback(async () => {
@@ -246,6 +259,7 @@ export function Studio() {
     } catch {
       if (request === playRequestRef.current) {
         setIsPlaying(false);
+        setRecording(false);
         showToast("Couldn’t start audio. Check your connection or device volume.");
       }
     } finally {
@@ -402,13 +416,63 @@ export function Studio() {
     setMutes((previous) => ({ ...previous, [track]: !previous[track] }));
   }, []);
 
-  const previewTrack = useCallback(async (track: TrackId) => {
+  const previewTrack = useCallback(async (track: TrackId, delay = 0.025) => {
     try {
       const engine = await getEngine();
       engine.setData(engineDataRef.current);
-      await engine.preview(track);
+      await engine.preview(track, delay);
     } catch { showToast("Couldn’t preview this voice. Try again."); }
   }, [getEngine, showToast]);
+
+  const handlePadTap = useCallback((track: TrackId) => {
+    const target = recording ? engineRef.current?.getRecordingTarget() : null;
+    void previewTrack(track, 0.008);
+    if (!target) return;
+    const { step, letter } = target;
+    if (mode === "song") {
+      if (!letter) return;
+      setSong(previous => {
+        const section = previous.sections.find(item => item.letter === letter);
+        if (!section || step >= section.steps || section.pattern[track][step]) return previous;
+        const pattern = { ...section.pattern, [track]: [...section.pattern[track]] };
+        pattern[track][step] = true;
+        return { ...previous, source: "manual", updatedAt: Date.now(),
+          sections: previous.sections.map(item => item.letter === letter ? { ...item, pattern } : item) };
+      });
+    } else {
+      if (letter) return;
+      setPage(previous => {
+        if (step >= previous.steps || previous.pattern[track][step]) return previous;
+        const pattern = { ...previous.pattern, [track]: [...previous.pattern[track]] };
+        pattern[track][step] = true;
+        return { ...previous, pattern, source: "manual", updatedAt: Date.now() };
+      });
+    }
+  }, [mode, recording, previewTrack]);
+
+  const handleToggleRecording = useCallback(() => {
+    if (recording) { setRecording(false); return; }
+    setRecording(true);
+    if (!engineRef.current?.isPlaying) void togglePlay();
+  }, [recording, togglePlay]);
+
+  const handleClearPattern = useCallback(() => {
+    // Keep an undoable draft in Collection rather than silently destroying a beat.
+    const pattern = mode === "song" ? song.sections.find(section => section.letter === selectedSection)?.pattern : page.pattern;
+    if (!pattern || !TRACK_IDS.some(track => pattern[track].some(Boolean))) return;
+    let saved = true;
+    try {
+      if (mode === "song") preserveSongDraft(window.localStorage, page, { ...song, source: "manual" }, mutes);
+      else preserveLiveDraft(window.localStorage, { ...page, source: "manual" }, mutes);
+    } catch {
+      saved = false;
+      if (!window.confirm("Can’t retain the current draft. Clear this pattern anyway?")) return;
+    }
+    if (mode === "song") updateSong(previous => ({ ...previous, sections: previous.sections.map(section =>
+      section.letter === selectedSection ? { ...section, pattern: emptyPattern() } : section) }));
+    else updatePage(previous => ({ ...previous, pattern: emptyPattern() }));
+    showToast(saved ? "Pattern cleared · previous draft in Collection" : "Pattern cleared");
+  }, [mode, page, song, mutes, selectedSection, updatePage, updateSong, showToast]);
 
   const handleSelectTrack = useCallback((track: TrackId) => {
     setSelectedTrack(track);
@@ -468,6 +532,7 @@ export function Studio() {
 
   const handleApplyScan = useCallback(
     (result: ScanApplyResult) => {
+      setRecording(false);
       if (result.kind === "song") {
         const nextSong = songFromScan(result.song);
         setSong(nextSong);
@@ -497,6 +562,7 @@ export function Studio() {
   const handleModeChange = useCallback(
     (next: StudioMode) => {
       if (next === mode) return;
+      setRecording(false);
       setMode(next);
       if (next === "song") {
         const firstLetter =
@@ -581,6 +647,7 @@ export function Studio() {
 
   return (
     <div className="app" data-knob-skin={silver ? "silver" : "classic"}>
+      {silver && <AmbientField />}
       <header className="topbar">
         <a className="brand" href="#top" aria-label="neon tibet — back to top">
           <Logo className="brand-name" />
@@ -596,6 +663,10 @@ export function Studio() {
             <Printer size={15} />
             <span>Template</span>
           </a>
+          <button type="button" className="top-link header-skin" aria-label={`Switch instrument theme to ${silver ? "Midnight" : "Default"}`}
+            title={`Instrument theme: ${silver ? "Default" : "Midnight"}`} onClick={() => handleSkinChange(!silver)}>
+            <Palette size={15} aria-hidden="true" /><span>{silver ? "Default" : "Midnight"}</span>
+          </button>
           <ThemeToggle compact />
         </nav>
       </header>
@@ -606,7 +677,7 @@ export function Studio() {
             <h1 id="hero-title">paper <mark>synth</mark></h1>
             <p className="byline"><em>Fill in squares on graph paper, scan the page, and hear your rhythm come to life as a loop.</em></p>
           </div>
-          <Signal engineRef={engineRef} active={isPlaying} />
+          {silver ? <Signal engineRef={engineRef} active={isPlaying} /> : <RetroEqualizer engineRef={engineRef} active={isPlaying} />}
           <div className="hero-side">
             <p>Edit your beat and export it as WAV or MIDI.</p>
             <div className="hero-actions">
@@ -696,6 +767,9 @@ export function Studio() {
               engineRef={engineRef}
             />
 
+            <KeyboardPads recording={recording} loading={startingAudio} enabled={hydrated && !scanner.open && !showInfo}
+              onTap={handlePadTap} onRecord={handleToggleRecording} onClear={handleClearPattern} onIntent={warmAudio} />
+
             {mode === "song" ? (
               <SongPanel
                 key={song.id}
@@ -762,14 +836,7 @@ export function Studio() {
           <aside className="rail" aria-label="Sound and scanner">
             <SoundPanel
               silver={silver}
-              onSkinChange={useSilver => {
-                setSilver(useSilver);
-                try {
-                  window.localStorage.setItem(SKIN_KEY, useSilver ? "silver" : "classic");
-                } catch {
-                  // The selected finish still applies for this session.
-                }
-              }}
+              onSkinChange={handleSkinChange}
               trackId={selectedTrack}
               settings={selectedSettings}
               trackDefault={defaultSettings[selectedTrack]}
