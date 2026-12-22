@@ -846,7 +846,7 @@ a {
 
 .seq-status.is-playing .status-dot {
   background: var(--orange);
-  animation: pulse-dot 0.9s ease-in-out infinite;
+  animation: none;
 }
 
 .seq-scroll {
@@ -866,6 +866,7 @@ a {
 }
 
 .seq-inner {
+  position: relative;
   min-width: 620px;
   padding: 0 20px 6px;
 }
@@ -931,9 +932,39 @@ a {
 }
 
 .step-head-num.is-playing {
-  background: var(--accent);
-  color: var(--on-accent);
+  color: var(--orange);
 }
+
+/* The playback cursor moves as one composited element. Pads retain their
+   normal on/off colours, including when a light or dark theme is selected. */
+.seq-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 7px;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--orange) 7%, transparent);
+  border-inline: 1px solid color-mix(in srgb, var(--orange) 42%, transparent);
+  will-change: transform;
+}
+.seq-playhead.is-visible { opacity: 1; }
+.seq-playhead.is-gliding { transition: transform 65ms ease-out; }
+.seq-playhead::before, .seq-playhead::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 66%;
+  height: 2px;
+  background: var(--orange);
+  border-radius: 99px;
+  transform: translateX(-50%);
+}
+.seq-playhead::before { top: 0; }
+.seq-playhead::after { bottom: 0; }
+
 
 .track-row {
   padding: 3px 6px 3px 0;
@@ -1080,17 +1111,6 @@ a {
 
 .step.is-active:hover {
   background: var(--accent-soft);
-}
-
-.step.is-playing {
-  border-color: var(--outline);
-  box-shadow: 0 0 0 2px var(--outline);
-  z-index: 1;
-}
-
-.step.is-active.is-playing {
-  background: var(--accent);
-  box-shadow: 0 0 0 2px var(--outline), inset 0 -3px 0 rgba(18, 17, 14, 0.2);
 }
 
 .seq-foot {
@@ -3735,7 +3755,7 @@ a {
   height: 6px;
   border-radius: 50%;
   background: var(--orange);
-  animation: pulse-dot 0.9s ease-in-out infinite;
+  animation: none;
 }
 
 .song-timeline {
@@ -3763,9 +3783,9 @@ a {
 }
 
 .song-token.is-current {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+  border-color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 11%, transparent);
+  color: var(--ink);
 }
 
 /* --- scanner: multi-pattern song pages --- */

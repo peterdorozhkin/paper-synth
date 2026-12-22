@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import {
   KITS,
   TRACKS,
@@ -37,6 +37,9 @@ export function Sequencer({
   patternLetter = null,
 }: SequencerProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const innerRef = useRef<HTMLDivElement | null>(null);
+  const playheadRef = useRef<HTMLDivElement | null>(null);
+  const lastStepRef = useRef(-1);
   const steps = page.steps;
   const groups = Math.max(1, Math.ceil(steps / 4));
   const compact = steps > 16;
@@ -46,14 +49,45 @@ export function Sequencer({
   );
   const kit = KITS[page.kit];
 
-  // Keep the playhead group visible when the grid scrolls horizontally.
+  // One moving overlay, not eight blinking cell borders. Measure the actual
+  // header cell so the indicator stays aligned at every responsive grid width.
+  const positionPlayhead = useCallback((animate: boolean) => {
+    const inner = innerRef.current;
+    const playhead = playheadRef.current;
+    if (!inner || !playhead) return;
+    const target = inner.querySelector<HTMLElement>(".step-head-num.is-playing");
+    if (!target) {
+      playhead.classList.remove("is-visible");
+      lastStepRef.current = -1;
+      return;
+    }
+    const step = Number(target.dataset.step);
+    const bounds = target.getBoundingClientRect();
+    const parent = inner.getBoundingClientRect();
+    const glide = animate && lastStepRef.current >= 0 && step === lastStepRef.current + 1;
+    playhead.classList.toggle("is-gliding", glide);
+    playhead.style.width = `${bounds.width}px`;
+    playhead.style.transform = `translate3d(${bounds.left - parent.left}px, 0, 0)`;
+    playhead.classList.add("is-visible");
+    lastStepRef.current = step;
+  }, []);
+
+  useLayoutEffect(() => { positionPlayhead(true); }, [currentStep, isPlaying, steps, positionPlayhead]);
   useEffect(() => {
-    if (currentStep < 0) return;
+    const inner = innerRef.current;
+    if (!inner) return;
+    const observer = new ResizeObserver(() => positionPlayhead(false));
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, [positionPlayhead]);
+
+  // Scroll only when the four-step group changes, not on every beat.
+  const playingGroup = isPlaying && currentStep >= 0 ? Math.floor(currentStep / 4) : -1;
+  useEffect(() => {
+    if (playingGroup < 0) return;
     const container = scrollRef.current;
-    if (!container) return;
-    if (container.scrollWidth <= container.clientWidth + 4) return;
-    const group = Math.floor(currentStep / 4);
-    const head = container.querySelector<HTMLElement>(`[data-group="${group}"]`);
+    if (!container || container.scrollWidth <= container.clientWidth + 4) return;
+    const head = container.querySelector<HTMLElement>(`[data-group="${playingGroup}"]`);
     if (!head) return;
     const labelWidth = 128;
     const left = head.offsetLeft;
@@ -63,10 +97,10 @@ export function Sequencer({
     if (left < viewLeft || right > viewRight) {
       container.scrollTo({
         left: Math.max(0, left - labelWidth - 18),
-        behavior: "smooth",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
       });
     }
-  }, [currentStep, steps]);
+  }, [playingGroup, steps]);
 
   const innerStyle = {
     "--groups": groups,
@@ -121,7 +155,9 @@ export function Sequencer({
         <div
           className={`seq-inner ${compact ? "is-wide" : ""}`}
           style={innerStyle}
+          ref={innerRef}
         >
+          <div className="seq-playhead" ref={playheadRef} aria-hidden="true" />
           <div className="seq-row seq-head" aria-hidden="true">
             <div className="row-label row-label-head">
               <span>VOICE</span>
@@ -136,10 +172,11 @@ export function Sequencer({
                   {Array.from({ length: 4 }).map((_, offset) => {
                     const step = group * 4 + offset;
                     if (step >= steps) return <span key={step} />;
-                    const isPlayingStep = currentStep === step;
+                    const isPlayingStep = isPlaying && currentStep === step;
                     return (
                       <span
                         key={step}
+                        data-step={step}
                         className={`step-head-num ${isPlayingStep ? "is-playing" : ""} ${
                           offset === 0 ? "is-beat" : ""
                         }`}
@@ -196,14 +233,11 @@ export function Sequencer({
                         const step = group * 4 + offset;
                         if (step >= steps) return <span key={step} />;
                         const active = Boolean(page.pattern[track.id][step]);
-                        const isPlayingStep = currentStep === step;
                         return (
                           <button
                             type="button"
                             key={step}
-                            className={`step ${active ? "is-active" : ""} ${
-                              isPlayingStep ? "is-playing" : ""
-                            }`}
+                            className={`step ${active ? "is-active" : ""}`}
                             onClick={() => onToggleStep(track.id, step)}
                             aria-pressed={active}
                             aria-label={`${track.name}, step ${step + 1}: ${
