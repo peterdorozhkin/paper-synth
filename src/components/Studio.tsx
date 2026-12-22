@@ -41,6 +41,7 @@ import { Logo } from "./Logo";
 import { ScannerModal, type ScanApplyResult } from "./scanner/ScannerModal";
 import { Sequencer } from "./Sequencer";
 import { SongPanel } from "./SongPanel";
+import { ThemeToggle } from "./ThemeToggle";
 import { SoundPanel } from "./SoundPanel";
 import { Transport } from "./Transport";
 
@@ -54,7 +55,7 @@ const SCAN_ART_ROWS: number[][] = [
 
 interface ScannerState {
   open: boolean;
-  mode: "camera" | "demo";
+  mode: "camera" | "demo" | "song-demo";
 }
 
 export function Studio() {
@@ -204,7 +205,7 @@ export function Studio() {
       setIsPlaying(true);
     } catch {
       setIsPlaying(false);
-      showToast("Не удалось запустить звук. Проверьте громкость устройства.");
+      showToast("Couldn’t start audio. Check your device volume.");
     }
   }, [showToast]);
 
@@ -429,14 +430,14 @@ export function Studio() {
         }));
         setScanner((previous) => ({ ...previous, open: false }));
         showToast(
-          `Песня «${nextSong.title}»: ${nextSong.sections.length} паттерна, ${nextSong.arrangement.length} тактов`,
+          `Song “${nextSong.title}”: ${nextSong.sections.length} patterns, ${nextSong.arrangement.length} bars`,
         );
         return;
       }
       updatePage((previous) => applyScanToPage(previous, result.config, result.pattern));
       setMode("live");
       setScanner((previous) => ({ ...previous, open: false }));
-      showToast("Страница распознана — паттерн и конфиг уже в плеере");
+      showToast("Page recognized — pattern and config are in the player.");
     },
     [showToast, updatePage],
   );
@@ -503,7 +504,7 @@ export function Studio() {
   return (
     <div className="app">
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="paper synth — наверх">
+        <a className="brand" href="#top" aria-label="paper synth — back to top">
           <Logo size={28} className="brand-logo" />
           <span className="brand-name">paper synth</span>
           <span className="brand-beta">β</span>
@@ -512,27 +513,28 @@ export function Studio() {
         <div className="topbar-meta" aria-hidden="true">
           <span>PAPER DRUM MACHINE</span>
           <i />
-          <span>8 ГОЛОСОВ</span>
+          <span>8 VOICES</span>
           <i />
-          <span>100% В БРАУЗЕРЕ</span>
+          <span>100% IN BROWSER</span>
         </div>
 
-        <nav className="topbar-nav" aria-label="Основная навигация">
+        <nav className="topbar-nav" aria-label="Main navigation">
           <button type="button" className="top-link" onClick={openInfo}>
             <CircleHelp size={15} />
-            <span>Как это работает</span>
+            <span>How it works</span>
           </button>
           <a className="top-link" href="/template" target="_blank" rel="noreferrer">
             <Printer size={15} />
-            <span>Шаблон</span>
+            <span>Template</span>
           </a>
+          <ThemeToggle />
           <button
             type="button"
             className="scan-cta"
             onClick={() => openScanner("camera")}
           >
             <Camera size={16} />
-            Сканировать
+            Scan
           </button>
         </nav>
       </header>
@@ -556,8 +558,8 @@ export function Studio() {
 
           <div className="hero-side">
             <p>
-              Рисуйте шаги в клеточках, подписывайте темп, свинг и патч. Камера прочитает
-              страницу и соберёт бит — прямо в браузере.
+              Draw steps into the squares and write tempo, swing and patch by hand.
+              Your camera reads the page and turns it into a beat — right in the browser.
             </p>
             <div className="hero-actions">
               <button
@@ -566,7 +568,7 @@ export function Studio() {
                 onClick={() => openScanner("camera")}
               >
                 <Camera size={17} />
-                Сканировать страницу
+                Scan a page
                 <ArrowUpRight size={17} />
               </button>
               <button
@@ -574,17 +576,17 @@ export function Studio() {
                 className="hero-secondary"
                 onClick={() => openScanner("demo")}
               >
-                Демо на фото
+                Try demo photo
                 <ArrowRight size={15} />
               </button>
             </div>
           </div>
         </section>
 
-        <section className="studio" aria-label="Драм-машина">
+        <section className="studio" aria-label="Drum machine">
           <div className="studio-main">
             <div className="mode-bar">
-              <div className="mode-switch" role="tablist" aria-label="Режим плеера">
+              <div className="mode-switch" role="tablist" aria-label="Playback mode">
                 <button
                   type="button"
                   role="tab"
@@ -606,8 +608,8 @@ export function Studio() {
               </div>
               <span className="mode-hint">
                 {mode === "live"
-                  ? "LIVE — один лист, один паттерн на репите"
-                  : "SONG — несколько паттернов A · B · C и порядок воспроизведения"}
+                  ? "LIVE — one sheet, one looping pattern"
+                  : "SONG — multiple patterns A · B · C in play order"}
               </span>
             </div>
 
@@ -646,43 +648,44 @@ export function Studio() {
               onSelectTrack={handleSelectTrack}
               onToggleMute={handleToggleMute}
               onTitleChange={handleTitleChange}
+              patternLetter={mode === "song" ? selectedSection : null}
             />
 
-            <section className="flow-card card" aria-label="Как это работает">
+            <section className="flow-card card" aria-label="How it works">
               <div className="flow-head">
-                <span className="eyebrow">ТРИ ШАГА</span>
+                <span className="eyebrow">THREE STEPS</span>
                 <span className="flow-hand" aria-hidden="true">
-                  бумага → сканер → бит
+                  paper → scanner → beat
                 </span>
               </div>
               <ol className="flow-list">
                 <li>
                   <b>01</b>
                   <div>
-                    <strong>Нарисуйте бит</strong>
+                    <strong>Draw a beat</strong>
                     <span>
-                      Закрасьте клетки в сетке 8 × 16. Над сеткой подпишите BPM, SWING, STEPS
-                      и PATCH.
+                      Fill cells in the 8 × 16 grid. Above the grid write BPM, SWING, STEPS
+                      and PATCH.
                     </span>
                   </div>
                 </li>
                 <li>
                   <b>02</b>
                   <div>
-                    <strong>Снимите страницу</strong>
+                    <strong>Capture the page</strong>
                     <span>
-                      Камера или фото: углы сетки, клетки и конфиг можно поправить перед
-                      запуском.
+                      Use the camera or a photo: grid corners, cells and config can all be
+                      adjusted before launch.
                     </span>
                   </div>
                 </li>
                 <li>
                   <b>03</b>
                   <div>
-                    <strong>Запустите звук</strong>
+                    <strong>Press play</strong>
                     <span>
-                      Space или PLAY. Клик по клетке включает шаг, панель «Звук» меняет
-                      характер голоса.
+                      Hit Space or PLAY. Click a cell to toggle a step; the Sound panel
+                      shapes each voice.
                     </span>
                   </div>
                 </li>
@@ -690,7 +693,7 @@ export function Studio() {
             </section>
           </div>
 
-          <aside className="rail" aria-label="Звук и сканер">
+          <aside className="rail" aria-label="Sound and scanner">
             <SoundPanel
               trackId={selectedTrack}
               settings={selectedSettings}
@@ -736,13 +739,13 @@ export function Studio() {
               </div>
 
               <div className="scan-card-body">
-                <span className="eyebrow eyebrow-light">СКАНЕР СТРАНИЦЫ</span>
+                <span className="eyebrow eyebrow-light">PAGE SCANNER</span>
                 <h2 id="scan-card-title">
-                  С бумаги —<br />в бит.
+                  From paper —<br />to beat.
                 </h2>
                 <p>
-                  Наведите камеру на страницу или загрузите фото. Сетку, клетки и конфиг
-                  можно поправить перед запуском.
+                  Point your camera at the page or upload a photo. The grid, cells and
+                  config can be adjusted before launch.
                 </p>
                 <button
                   type="button"
@@ -750,17 +753,27 @@ export function Studio() {
                   onClick={() => openScanner("camera")}
                 >
                   <Camera size={16} />
-                  Открыть сканер
+                  Open scanner
                   <ArrowRight size={16} />
                 </button>
-                <button
-                  type="button"
-                  className="scan-card-demo"
-                  onClick={() => openScanner("demo")}
-                >
-                  Попробовать на демо-странице
-                  <ArrowUpRight size={14} />
-                </button>
+                <div className="scan-card-demos">
+                  <button
+                    type="button"
+                    className="scan-card-demo"
+                    onClick={() => openScanner("demo")}
+                  >
+                    Try the demo page
+                    <ArrowUpRight size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="scan-card-demo"
+                    onClick={() => openScanner("song-demo")}
+                  >
+                    Try the demo song
+                    <ArrowUpRight size={14} />
+                  </button>
+                </div>
               </div>
             </section>
           </aside>
@@ -771,14 +784,14 @@ export function Studio() {
             <Logo size={18} />
             <span>paper synth</span>
           </div>
-          <p>Бумага звучит громче. Страница хранится локально в вашем браузере.</p>
+          <p>Paper sounds louder. Your page is stored locally in your browser.</p>
           <div className="foot-links">
             <a href="/template" target="_blank" rel="noreferrer">
-              Шаблон для печати
+              Printable template
               <ArrowUpRight size={12} />
             </a>
             <button type="button" onClick={openInfo}>
-              Как это работает
+              How it works
             </button>
           </div>
         </footer>

@@ -210,7 +210,7 @@ export function songFromScan(scan: ScanSong): Song {
   const arrangement = scan.arrangement.filter((letter) => available.has(letter));
   return {
     id: `song-${now}`,
-    title: scan.title.trim() || "Без названия",
+    title: scan.title.trim() || "Untitled",
     bpm: scan.config.bpm,
     swing: scan.config.swing,
     steps: scan.config.steps,

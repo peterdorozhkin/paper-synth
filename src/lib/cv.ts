@@ -14,7 +14,7 @@ let cvPromise: Promise<CvModule> | null = null;
 /** Loads the self-hosted OpenCV.js build on demand (only when the scanner opens). */
 export function loadOpenCV(): Promise<CvModule> {
   if (typeof window === "undefined") {
-    return Promise.reject(new Error("OpenCV доступен только в браузере"));
+    return Promise.reject(new Error("OpenCV is only available in the browser"));
   }
   if (cvPromise) return cvPromise;
 
@@ -44,9 +44,9 @@ export function loadOpenCV(): Promise<CvModule> {
             return;
           }
         }
-        reject(new Error("Не удалось инициализировать OpenCV"));
+        reject(new Error("Could not initialize OpenCV"));
       } catch (error) {
-        reject(error instanceof Error ? error : new Error("Ошибка загрузки OpenCV"));
+        reject(error instanceof Error ? error : new Error("OpenCV failed to load"));
       }
     };
 
@@ -70,7 +70,7 @@ export function loadOpenCV(): Promise<CvModule> {
     script.src = "/vendor/opencv.js";
     script.async = true;
     script.onload = () => void finish();
-    script.onerror = () => reject(new Error("Не удалось загрузить OpenCV.js"));
+    script.onerror = () => reject(new Error("Could not load OpenCV.js"));
     document.head.appendChild(script);
   });
 
@@ -93,7 +93,7 @@ export function prepareCanvas(
   canvas.width = Math.max(1, Math.round(width * scale));
   canvas.height = Math.max(1, Math.round(height * scale));
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas 2D недоступен");
+  if (!ctx) throw new Error("Canvas 2D is not available");
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
   return canvas;
@@ -104,7 +104,7 @@ export function loadImageElement(src: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.decoding = "async";
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("Не удалось открыть изображение"));
+    img.onerror = () => reject(new Error("Could not open the image"));
     img.src = src;
   });
 }
@@ -851,11 +851,21 @@ export function detectGrids(
     if (accepted.length >= 8) break;
   }
 
+  // Tiny quads (letters in the handwritten config, corner marks, small doodles)
+  // are not song patterns. Keep grids that are comparable in size to the
+  // largest one found on the page.
+  const largestArea = accepted.reduce(
+    (max, candidate) => Math.max(max, candidate.areaRatio),
+    0,
+  );
+  const minComparableArea = Math.max(0.006, largestArea * 0.12);
+  const grids = accepted.filter((candidate) => candidate.areaRatio >= minComparableArea);
+
   // A page with a single large grid is the live scanner's job; let it fall
   // through instead of returning a marginal small quad.
-  if (accepted.length === 1 && accepted[0].areaRatio > 0.42) return [];
+  if (grids.length === 1 && grids[0].areaRatio > 0.42) return [];
 
-  return accepted
+  return grids
     .sort((a, b) => quadMedianY(a.quad) - quadMedianY(b.quad))
     .map((candidate) => ({
       quad: candidate.quad,

@@ -20,6 +20,8 @@ interface SequencerProps {
   onSelectTrack: (track: TrackId) => void;
   onToggleMute: (track: TrackId) => void;
   onTitleChange: (title: string) => void;
+  /** Letter of the pattern being edited when the studio is in song mode. */
+  patternLetter?: string | null;
 }
 
 export function Sequencer({
@@ -32,6 +34,7 @@ export function Sequencer({
   onSelectTrack,
   onToggleMute,
   onTitleChange,
+  patternLetter = null,
 }: SequencerProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const steps = page.steps;
@@ -71,18 +74,26 @@ export function Sequencer({
   } as CSSProperties;
 
   return (
-    <section className="seq-card card" aria-label="Секвенсор">
+    <section className="seq-card card" aria-label="Sequencer">
       <div className="seq-top">
         <div className="seq-heading">
           <span className="eyebrow">
-            СТР. 01 <span className="eyebrow-sep">/</span> ПАТТЕРН
+            {patternLetter ? (
+              <>
+                SONG MODE <span className="eyebrow-sep">/</span> PATTERN {patternLetter}
+              </>
+            ) : (
+              <>
+                PAGE 01 <span className="eyebrow-sep">/</span> PATTERN
+              </>
+            )}
           </span>
           <div className="seq-title-line">
             <input
               className="title-input"
               value={page.title}
               onChange={(event) => onTitleChange(event.target.value.slice(0, 34))}
-              aria-label="Название страницы"
+              aria-label={patternLetter ? "Song title" : "Pattern title"}
               spellCheck={false}
               style={{ width: `${Math.max(8, page.title.length + 1)}ch` }}
             />
@@ -94,14 +105,14 @@ export function Sequencer({
 
         <div className="seq-meta">
           <span className="meta-chip">
-            {activeCount} {activeCount === 1 || activeCount % 10 === 1 ? "удар" : "ударов"}
+            {activeCount} {activeCount === 1 ? "hit" : "hits"}
           </span>
           <span className="meta-chip">
             {kit.letter} · {kit.name}
           </span>
           <span className={`seq-status ${isPlaying ? "is-playing" : ""}`}>
             <span className="status-dot" aria-hidden="true" />
-            {isPlaying ? `ШАГ ${pad2(currentStep + 1)} / ${pad2(steps)}` : "ГОТОВ"}
+            {isPlaying ? `STEP ${pad2(currentStep + 1)} / ${pad2(steps)}` : "READY"}
           </span>
         </div>
       </div>
@@ -113,7 +124,7 @@ export function Sequencer({
         >
           <div className="seq-row seq-head" aria-hidden="true">
             <div className="row-label row-label-head">
-              <span>ГОЛОС</span>
+              <span>VOICE</span>
             </div>
             <div className="step-groups">
               {Array.from({ length: groups }).map((_, group) => (
@@ -157,8 +168,8 @@ export function Sequencer({
                     type="button"
                     className="row-main"
                     onClick={() => onSelectTrack(track.id)}
-                    aria-label={`Выбрать голос ${track.name} и прослушать`}
-                    title={`${track.ru} — ${track.hint}`}
+                    aria-label={`Select voice ${track.name} and preview`}
+                    title={`${track.note} — ${track.hint}`}
                   >
                     <span className="row-num">{pad2(trackIndex + 1)}</span>
                     <span className="row-text">
@@ -171,8 +182,8 @@ export function Sequencer({
                     className={`mute-btn ${isMuted ? "is-on" : ""}`}
                     onClick={() => onToggleMute(track.id)}
                     aria-pressed={isMuted}
-                    aria-label={`${isMuted ? "Включить" : "Заглушить"} голос ${track.name}`}
-                    title={isMuted ? "Включить голос" : "Заглушить голос"}
+                    aria-label={`${isMuted ? "Unmute" : "Mute"} voice ${track.name}`}
+                    title={isMuted ? "Unmute voice" : "Mute voice"}
                   >
                     M
                   </button>
@@ -195,8 +206,8 @@ export function Sequencer({
                             }`}
                             onClick={() => onToggleStep(track.id, step)}
                             aria-pressed={active}
-                            aria-label={`${track.name}, шаг ${step + 1}: ${
-                              active ? "включён" : "выключен"
+                            aria-label={`${track.name}, step ${step + 1}: ${
+                              active ? "on" : "off"
                             }`}
                           />
                         );
@@ -218,7 +229,7 @@ export function Sequencer({
           — {kit.desc}
         </span>
         <span className="seq-foot-hint">
-          Клик по клетке включает шаг · клик по голосу — прослушать
+          Click a cell to toggle a step · click a voice to preview
         </span>
       </div>
     </section>

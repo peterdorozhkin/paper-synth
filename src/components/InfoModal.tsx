@@ -40,13 +40,13 @@ export function InfoModal({ onClose }: InfoModalProps) {
           <div className="info-brand">
             <Logo size={22} />
             <span>paper synth</span>
-            <em>/ инструкция</em>
+            <em>/ guide</em>
           </div>
           <button
             type="button"
             className="round-close"
             onClick={onClose}
-            aria-label="Закрыть инструкцию"
+            aria-label="Close guide"
             autoFocus
           >
             <X size={18} />
@@ -54,21 +54,21 @@ export function InfoModal({ onClose }: InfoModalProps) {
         </div>
 
         <h2 id="info-title" className="info-title">
-          Как это работает
+          How it works
         </h2>
         <p className="info-lead">
-          Одна страница в клеточку — это и рисунок бита, и конфиг. Никаких MIDI и плагинов:
-          только бумага, камера и браузер.
+          One squared notebook page is both the beat drawing and the settings. No MIDI, no
+          plugins — just paper, a camera and your browser.
         </p>
 
         <ol className="info-steps">
           <li>
             <span className="info-num">01</span>
             <div>
-              <h3>Нарисуйте бит</h3>
+              <h3>Draw a beat</h3>
               <p>
-                Сетка 8 × 16 клеток (можно 32, 48 или 64): строки — голоса от KICK до DUST,
-                столбцы — шаги. Закрасьте активные клетки. Над сеткой подпишите конфиг:{" "}
+                The grid is 8 × 16 cells (or 32, 48, 64): rows are voices from KICK to DUST,
+                columns are steps. Fill the active cells. Above the grid write the config:{" "}
                 <code>BPM 092</code>, <code>SWING 56</code>, <code>STEPS 16</code>,{" "}
                 <code>PATCH A</code>.
               </p>
@@ -77,22 +77,24 @@ export function InfoModal({ onClose }: InfoModalProps) {
           <li>
             <span className="info-num">02</span>
             <div>
-              <h3>Сканируйте страницу</h3>
+              <h3>Scan the page</h3>
               <p>
-                Наведите камеру или загрузите фото. Приложение найдёт сетку, посчитает
-                закрашенные клетки и попробует прочитать рукописный конфиг. Углы разметки и
-                поля можно поправить вручную.
+                Point your camera or upload a photo. The app finds the grid, counts the filled
+                cells and reads the handwritten config. Corner handles and fields can be fixed
+                by hand. Stack several grids on one sheet, label them A, B, C and write the
+                order like <code>A A A A B C A</code> to build a song.
               </p>
             </div>
           </li>
           <li>
             <span className="info-num">03</span>
             <div>
-              <h3>Слушайте и правьте</h3>
+              <h3>Listen and tweak</h3>
               <p>
-                Нажмите <kbd>space</kbd> или PLAY. Клик по клетке включает шаг, клик по
-                названию голоса — прослушивает его. В панели «Звук» настраиваются уровень,
-                тюн, декей, панорама, drive и space.
+                Press <kbd>space</kbd> or PLAY. Switch between LIVE and SONG, click a cell to
+                toggle a step, click a voice name to preview it. In the Sound panel, drag the
+                analogue knobs to shape level, tune, decay, pan, drive and space; double-click
+                any knob to reset it.
               </p>
             </div>
           </li>
@@ -101,33 +103,37 @@ export function InfoModal({ onClose }: InfoModalProps) {
         <div className="info-patches">
           <div>
             <b>A · DUST</b>
-            <span>тёплый саб, зерно, 2-step</span>
+            <span>warm sub, tape grain, 2-step</span>
           </div>
           <div>
             <b>B · GLASS</b>
-            <span>колкий металл, воздух, ломаный ритм</span>
+            <span>prickly metal, air, broken rhythm</span>
           </div>
           <div>
             <b>C · RAIN</b>
-            <span>мягкая атака, длинный тёмный хвост</span>
+            <span>soft attack, long dark tail</span>
           </div>
         </div>
 
         <div className="info-actions">
           <a className="info-btn info-btn--dark" href="/template" target="_blank" rel="noreferrer">
             <Printer size={16} />
-            Шаблон для печати
+            Printable template
             <ArrowUpRight size={15} />
           </a>
           <a className="info-btn" href="/demo-page.png" download>
             <Download size={15} />
-            Скачать демо-страницу
+            Download demo page
+          </a>
+          <a className="info-btn" href="/demo-song.png" download>
+            <Download size={15} />
+            Download demo song
           </a>
         </div>
 
         <p className="info-foot">
-          Страница и настройки сохраняются в этом браузере (localStorage). Звук
-          синтезируется на устройстве, фото никуда не отправляется.
+          The page and settings are stored in this browser (localStorage). Sound is synthesised
+          on your device and photos never leave it.
         </p>
       </div>
     </div>

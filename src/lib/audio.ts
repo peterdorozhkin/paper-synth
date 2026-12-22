@@ -315,7 +315,7 @@ export class DrumEngine {
       const Ctor =
         window.AudioContext ??
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!Ctor) throw new Error("Web Audio API недоступен в этом браузере");
+      if (!Ctor) throw new Error("Web Audio API is not available in this browser");
       this.ctx = new Ctor({ latencyHint: "interactive" });
       this.buildGraph(this.ctx);
     }

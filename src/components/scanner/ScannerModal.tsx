@@ -224,7 +224,7 @@ export function ScannerModal({
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setCameraState("error");
       setCameraError(
-        "Браузер не даёт доступ к камере на этом адресе. Загрузите фото или откройте демо-страницу.",
+        "Your browser blocks camera access on this address. Upload a photo or open the demo page.",
       );
       return;
     }
@@ -264,14 +264,14 @@ export function ScannerModal({
       if (runId !== cameraRunRef.current) return;
       const name = error instanceof DOMException ? error.name : "";
       let message =
-        "Не удалось включить камеру. Загрузите фото или откройте демо-страницу.";
+        "Couldn’t start the camera. Upload a photo or open the demo page.";
       if (name === "NotAllowedError" || name === "SecurityError") {
         message =
-          "Доступ к камере запрещён. Разрешите его в настройках браузера или загрузите фото.";
+          "Camera access is blocked. Allow it in browser settings or upload a photo.";
       } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-        message = "Камера не найдена. Подключите её или загрузите фото.";
+        message = "No camera found. Connect one or upload a photo.";
       } else if (name === "NotReadableError" || name === "TrackStartError") {
-        message = "Камера занята другим приложением. Закройте его или загрузите фото.";
+        message = "The camera is busy in another app. Close it or upload a photo.";
       }
       setCameraError(message);
       setCameraState("error");
@@ -328,7 +328,7 @@ export function ScannerModal({
       acceptCanvas(canvas);
     } catch {
       if (mountedRef.current) {
-        setFileError("Не удалось открыть демо-страницу. Попробуйте загрузить фото.");
+        setFileError("Couldn’t open the demo page. Try uploading a photo.");
       }
     } finally {
       busyRef.current = false;
@@ -349,7 +349,7 @@ export function ScannerModal({
       acceptCanvas(canvas);
     } catch {
       if (mountedRef.current) {
-        setFileError("Не удалось открыть демо-песню. Попробуйте загрузить фото.");
+        setFileError("Couldn’t open the demo song. Try uploading a photo.");
       }
     } finally {
       busyRef.current = false;
@@ -363,7 +363,7 @@ export function ScannerModal({
       event.target.value = "";
       if (!file) return;
       if (!file.type.startsWith("image/")) {
-        setFileError("Это не изображение. Подойдёт JPG, PNG или HEIC.");
+        setFileError("That isn’t an image. JPG, PNG or HEIC works best.");
         return;
       }
       if (busyRef.current) return;
@@ -379,7 +379,7 @@ export function ScannerModal({
         acceptCanvas(canvas);
       } catch {
         if (mountedRef.current) {
-          setFileError("Не удалось открыть файл. Попробуйте JPG или PNG.");
+          setFileError("Couldn’t open the file. Try JPG or PNG.");
         }
       } finally {
         URL.revokeObjectURL(objectUrl);
@@ -474,7 +474,7 @@ export function ScannerModal({
       }));
     } catch {
       if (!mountedRef.current || requestId !== ocrIdRef.current) return;
-      setOcrError("Не удалось прочитать конфиг — заполните поля вручную.");
+      setOcrError("Couldn’t read the config — fill in the fields by hand.");
       setOcrState("error");
     }
   }, []);
@@ -493,7 +493,7 @@ export function ScannerModal({
       })
       .catch(() => {
         if (cancelled) return;
-        setCvError("Не удалось загрузить модуль распознавания. Обновите страницу.");
+        setCvError("Couldn’t load the recognition module. Refresh the page.");
       });
 
     if (autoStart === "demo") {
@@ -605,12 +605,12 @@ export function ScannerModal({
         if (activePattern) {
           setPatternError(null);
         } else {
-          setPatternError("Не удалось выровнять сетку. Поправьте углы.");
+          setPatternError("Couldn’t align the grid. Adjust the corners.");
         }
       } catch {
         if (mountedRef.current && requestId === extractIdRef.current) {
           setPattern(null);
-          setPatternError("Не удалось разобрать сетку. Попробуйте другое фото.");
+          setPatternError("Couldn’t read the grid. Try another photo.");
         }
       } finally {
         if (mountedRef.current && requestId === extractIdRef.current) {
@@ -716,7 +716,7 @@ export function ScannerModal({
       onApply({
         kind: "song",
         song: {
-          title: songTitle.trim() || "Без названия",
+          title: songTitle.trim() || "Untitled",
           config: { ...config },
           sections,
           arrangement,
@@ -743,26 +743,26 @@ export function ScannerModal({
     : false;
 
   return (
-    <div className="scan-modal" role="dialog" aria-modal="true" aria-label="Сканер страницы">
+    <div className="scan-modal" role="dialog" aria-modal="true" aria-label="Page scanner">
       <header className="scan-head">
         <div className="scan-brand">
           <Logo size={22} />
           <span className="scan-brand-name">paper synth</span>
           <span className="scan-brand-sep">/</span>
-          <span className="scan-brand-page">сканер страницы</span>
+          <span className="scan-brand-page">page scanner</span>
         </div>
 
-        <ol className="scan-steps" aria-label="Этапы сканирования">
+        <ol className="scan-steps" aria-label="Scanning steps">
           <li className={phase === "capture" ? "is-current" : "is-done"}>
-            <b>01</b> Съёмка
+            <b>01</b> Capture
           </li>
           <ChevronRight size={13} aria-hidden="true" />
           <li className={phase === "review" ? "is-current" : ""}>
-            <b>02</b> Разметка
+            <b>02</b> Align
           </li>
           <ChevronRight size={13} aria-hidden="true" />
           <li>
-            <b>03</b> В плеер
+            <b>03</b> To player
           </li>
         </ol>
 
@@ -770,10 +770,10 @@ export function ScannerModal({
           type="button"
           className="scan-close"
           onClick={onClose}
-          aria-label="Закрыть сканер"
+          aria-label="Close scanner"
           autoFocus
         >
-          <span>Закрыть</span>
+          <span>Close</span>
           <X size={18} />
         </button>
       </header>
@@ -799,10 +799,10 @@ export function ScannerModal({
                       <span className="guide-corner guide-br" />
                       <span className="guide-corner guide-bl" />
                       <span className="guide-live">
-                        <i /> КАМЕРА АКТИВНА
+                        <i /> CAMERA LIVE
                       </span>
                       <span className="guide-caption">
-                        Сетка целиком в кадре · ровный свет без бликов
+                        Whole grid in frame · even light, no glare
                       </span>
                     </div>
                   ) : null}
@@ -810,15 +810,15 @@ export function ScannerModal({
                   {cameraState === "requesting" ? (
                     <div className="camera-message">
                       <LoaderCircle size={26} className="spin" />
-                      <b>Включаю камеру…</b>
-                      <span>Разрешите доступ в появившемся окне браузера</span>
+                      <b>Starting camera…</b>
+                      <span>Allow access in the browser prompt</span>
                     </div>
                   ) : null}
 
                   {cameraState === "error" ? (
                     <div className="camera-message">
                       <CameraOff size={28} />
-                      <b>Камера недоступна</b>
+                      <b>Camera unavailable</b>
                       <span>{cameraError}</span>
                     </div>
                   ) : null}
@@ -828,8 +828,8 @@ export function ScannerModal({
                       <LoaderCircle size={26} className="spin" />
                       <b>
                         {busySource === "demo"
-                          ? "Открываю демо-страницу…"
-                          : "Загружаю фото…"}
+                          ? "Opening demo page…"
+                          : "Uploading photo…"}
                       </b>
                     </div>
                   ) : null}
@@ -844,7 +844,7 @@ export function ScannerModal({
                   disabled={cameraState !== "ready"}
                 >
                   <Camera size={18} />
-                  Снять страницу
+                  Capture page
                 </button>
                 <button
                   type="button"
@@ -853,7 +853,7 @@ export function ScannerModal({
                   disabled={busySource !== null}
                 >
                   <Upload size={16} />
-                  Загрузить фото
+                  Upload photo
                 </button>
                 <button
                   type="button"
@@ -862,7 +862,7 @@ export function ScannerModal({
                   disabled={busySource !== null}
                 >
                   <Sparkles size={16} />
-                  Демо-страница
+                  Demo page
                 </button>
                 <button
                   type="button"
@@ -871,7 +871,7 @@ export function ScannerModal({
                   disabled={busySource !== null}
                 >
                   <Sparkles size={16} />
-                  Демо-песня
+                  Demo song
                 </button>
               </div>
             </>
@@ -886,21 +886,21 @@ export function ScannerModal({
                   {detection === "found" ? (
                     isSongScan ? (
                       <>
-                        <Check size={13} /> Найдено сеток: {quads.length} — A · B
+                        <Check size={13} /> Found grids: {quads.length} — A · B
                         {quads.length > 2 ? ` · ${sectionLetters[quads.length - 1]}` : ""}
                       </>
                     ) : (
                       <>
-                        <Check size={13} /> Сетка найдена автоматически
+                        <Check size={13} /> Grid found automatically
                       </>
                     )
                   ) : detection === "not-found" ? (
                     <>
-                      <AlertCircle size={13} /> Сетка не найдена — поправьте углы
+                      <AlertCircle size={13} /> Grid not found — adjust corners
                     </>
                   ) : (
                     <>
-                      <LoaderCircle size={13} className="spin" /> Ищу сетку…
+                      <LoaderCircle size={13} className="spin" /> Looking for grid…
                     </>
                   )}
                 </span>
@@ -925,7 +925,7 @@ export function ScannerModal({
               <div className="stage-controls">
                 <button type="button" className="stage-btn stage-btn--primary" onClick={retake}>
                   <RefreshCw size={15} />
-                  Снять заново
+                  Retake
                 </button>
                 <button
                   type="button"
@@ -934,7 +934,7 @@ export function ScannerModal({
                   disabled={busySource !== null}
                 >
                   <Upload size={15} />
-                  Другое фото
+                  Another photo
                 </button>
                 <button
                   type="button"
@@ -943,12 +943,12 @@ export function ScannerModal({
                   disabled={busySource !== null}
                 >
                   <Sparkles size={15} />
-                  Демо
+                  Demo
                 </button>
                 {extracting ? (
                   <span className="stage-working" aria-live="polite">
                     <LoaderCircle size={14} className="spin" />
-                    Раскладываю по клеткам…
+                    Mapping cells…
                   </span>
                 ) : null}
               </div>
@@ -956,7 +956,7 @@ export function ScannerModal({
           ) : (
             <div className="camera-message">
               <LoaderCircle size={26} className="spin" />
-              <b>Готовлю страницу…</b>
+              <b>Preparing page…</b>
             </div>
           )}
         </div>
@@ -964,51 +964,51 @@ export function ScannerModal({
         <aside className="scan-panel">
           {phase === "capture" ? (
             <>
-              <div className="panel-kicker">ШАГ 01 — СЪЁМКА</div>
-              <h2 className="panel-title">Положите страницу в кадр.</h2>
+              <div className="panel-kicker">STEP 01 — CAPTURE</div>
+              <h2 className="panel-title">Place the page in frame.</h2>
               <p className="panel-lead">
-                Снимите лист целиком: сверху — рукописный конфиг, ниже — сетка из 8 строк.
-                Камера не обязательна: можно загрузить готовое фото.
+                Capture the whole sheet: handwritten config above, the 8-row grid below.
+                No camera? Upload a photo instead.
               </p>
 
               <ol className="scan-tips">
                 <li>
                   <b>01</b>
                   <div>
-                    <strong>Сетка целиком</strong>
-                    <span>Все 8 строк и все шаги должны попасть в кадр.</span>
+                    <strong>Whole grid</strong>
+                    <span>All 8 rows and every step should be in frame.</span>
                   </div>
                 </li>
                 <li>
                   <b>02</b>
                   <div>
-                    <strong>Ровный свет</strong>
-                    <span>Без бликов, резких теней и заваленного горизонта.</span>
+                    <strong>Even light</strong>
+                    <span>No glare, harsh shadows or tilted horizon.</span>
                   </div>
                 </li>
                 <li>
                   <b>03</b>
                   <div>
-                    <strong>Конфиг сверху</strong>
-                    <span>BPM, SWING, STEPS и PATCH — крупно, в одну строку.</span>
+                    <strong>Config on top</strong>
+                    <span>BPM, SWING, STEPS and PATCH — large, on one line.</span>
                   </div>
                 </li>
               </ol>
 
               <div className="scan-spec">
                 <div>
-                  <span>Формат</span>
-                  <b>8 голосов × 16–64 шага</b>
+                  <span>Format</span>
+                  <b>8 voices × 16–64 steps</b>
                 </div>
                 <div>
-                  <span>Звук</span>
+                  <span>Sound</span>
                   <b>A DUST · B GLASS · C RAIN</b>
                 </div>
               </div>
 
               <a className="scan-template-link" href="/template" target="_blank" rel="noreferrer">
                 <FileText size={15} />
-                Шаблон страницы для печати
+                Printable page template
                 <ArrowUpRight size={14} />
               </a>
 
@@ -1020,25 +1020,25 @@ export function ScannerModal({
               ) : null}
 
               <p className="panel-note">
-                Всё происходит в браузере: фото не уходит на сервер, а звук синтезируется
-                прямо на устройстве.
+                Everything happens in your browser: photos never leave the device and
+                sound is synthesised locally.
               </p>
             </>
           ) : (
             <>
-              <div className="panel-kicker">ШАГ 02 — РАЗМЕТКА</div>
+              <div className="panel-kicker">STEP 02 — ALIGN</div>
               <h2 className="panel-title">
-                {isSongScan ? "Проверьте паттерны и песню." : "Проверьте сетку и конфиг."}
+                {isSongScan ? "Check the patterns and song." : "Check the grid and config."}
               </h2>
               <p className="panel-lead">
                 {isSongScan
-                  ? "На листе найдено несколько сеток: сверху вниз они становятся паттернами A, B, C. Нажмите на паттерн, чтобы поправить его углы."
-                  : "Если углы съехали, потяните за зелёные точки. Поля конфига можно поправить вручную — плеер возьмёт значения отсюда."}
+                  ? "Several grids found on this sheet: top-to-bottom they become patterns A, B, C. Click a pattern to adjust its corners."
+                  : "If the corners drifted, drag the handles. Config fields can be fixed by hand — the player takes values from here."}
               </p>
 
               <div className="panel-block">
                 <div className="panel-block-head">
-                  <span className="panel-label">КОНФИГ С ЛИСТА</span>
+                  <span className="panel-label">SHEET CONFIG</span>
                   <button
                     type="button"
                     className="panel-mini-btn"
@@ -1050,7 +1050,7 @@ export function ScannerModal({
                     ) : (
                       <ScanLine size={12} />
                     )}
-                    Распознать снова
+                    Read again
                   </button>
                 </div>
 
@@ -1058,21 +1058,21 @@ export function ScannerModal({
                   {ocrState === "running" ? (
                     <>
                       <LoaderCircle size={15} className="spin" />
-                      <span>Читаю рукописный конфиг…</span>
+                      <span>Reading handwritten config…</span>
                     </>
                   ) : ocrState === "done" && (isSongScan ? songOcrUseful : ocrUseful) ? (
                     <>
                       <Sparkles size={15} />
                       <span>
                         {isSongScan
-                          ? `Распознано: конфиг ${songFieldsFound} из 4 · название и структура ${songMetaFound} из 2`
-                          : `Распознано полей: ${ocrFieldsFound} из 4 — проверьте значения`}
+                          ? `Recognized: config ${songFieldsFound} of 4 · title and structure ${songMetaFound} of 2`
+                          : `Recognized fields: ${ocrFieldsFound} of 4 — check the values`}
                       </span>
                     </>
                   ) : ocrState === "done" ? (
                     <>
                       <AlertCircle size={15} />
-                      <span>Конфиг не распознан — заполните поля вручную</span>
+                      <span>Config not recognized — fill in the fields by hand</span>
                     </>
                   ) : ocrState === "error" ? (
                     <>
@@ -1082,7 +1082,7 @@ export function ScannerModal({
                   ) : (
                     <>
                       <LoaderCircle size={15} />
-                      <span>Подождите, идёт разметка…</span>
+                      <span>Hold on — mapping the page…</span>
                     </>
                   )}
                 </div>
@@ -1154,12 +1154,12 @@ export function ScannerModal({
                 <>
                   <div className="panel-block">
                     <div className="panel-block-head">
-                      <span className="panel-label">ПАТТЕРНЫ НА ЛИСТЕ</span>
+                      <span className="panel-label">PATTERNS ON SHEET</span>
                       <span className="panel-count">
-                        {quads.length} сетки · {config.steps} шагов
+                        {quads.length} grids · {config.steps} steps
                       </span>
                     </div>
-                    <div className="scan-song-patterns" role="group" aria-label="Паттерны песни">
+                    <div className="scan-song-patterns" role="group" aria-label="Song patterns">
                       {quads.map((_, index) => {
                         const letter = sectionLetters[index];
                         const itemPattern = patterns[index] ?? null;
@@ -1178,7 +1178,7 @@ export function ScannerModal({
                             className={`scan-song-pattern ${active ? "is-active" : ""}`}
                             onClick={() => handleSelectQuad(index)}
                             aria-pressed={active}
-                            aria-label={`Паттерн ${letter}: ${hits} ударов`}
+                            aria-label={`Pattern ${letter}: ${hits} ${hits === 1 ? "hit" : "hits"}`}
                           >
                             <span className="scan-song-letter">{letter}</span>
                             <span className="scan-song-preview">
@@ -1195,7 +1195,7 @@ export function ScannerModal({
                                 </span>
                               )}
                             </span>
-                            <span className="scan-song-count">{hits} уд.</span>
+                            <span className="scan-song-count">{hits} {hits === 1 ? "hit" : "hits"}</span>
                           </button>
                         );
                       })}
@@ -1210,15 +1210,15 @@ export function ScannerModal({
 
                   <div className="panel-block">
                     <div className="panel-block-head">
-                      <span className="panel-label">ПЕСНЯ</span>
+                      <span className="panel-label">SONG</span>
                       <span className="panel-count">
                         {arrangementLetters.length > 0
-                          ? `${arrangementLetters.length} тактов`
-                          : "задайте порядок"}
+                          ? `${arrangementLetters.length} bars`
+                          : "set the order"}
                       </span>
                     </div>
                     <label className="scan-field scan-field--wide">
-                      <span>НАЗВАНИЕ ПЕСНИ</span>
+                      <span>SONG TITLE</span>
                       <input
                         value={songTitle}
                         maxLength={34}
@@ -1229,7 +1229,7 @@ export function ScannerModal({
                       />
                     </label>
                     <label className="scan-field scan-field--wide">
-                      <span>ПОРЯДОК ПАТТЕРНОВ</span>
+                      <span>PATTERN ORDER</span>
                       <input
                         className={arrangementInvalid.length > 0 ? "is-invalid" : ""}
                         value={arrangementDraft}
@@ -1248,19 +1248,19 @@ export function ScannerModal({
                     </label>
                     <span className="scan-field-hint">
                       {arrangementInvalid.length > 0
-                        ? `На листе нет паттерна ${Array.from(new Set(arrangementInvalid)).join(", ")} — доступны ${sectionLetters.join(", ")}`
-                        : `Доступные буквы: ${sectionLetters.join(", ")}. Пробелы не важны: подойдёт и AAAABCA.`}
+                        ? `No pattern ${Array.from(new Set(arrangementInvalid)).join(", ")} on this sheet — available: ${sectionLetters.join(", ")}`
+                        : `Available letters: ${sectionLetters.join(", ")}. Spaces are optional: AAAABCA works too.`}
                     </span>
                   </div>
                 </>
               ) : (
                 <div className="panel-block">
                   <div className="panel-block-head">
-                    <span className="panel-label">ЧТО ПРОЧИТАНО</span>
+                    <span className="panel-label">WHAT WE READ</span>
                     <span className="panel-count">
                       {patternForDisplay
-                        ? `${activeCount} ударов · ${config.steps} шагов`
-                        : "разметка…"}
+                        ? `${activeCount} ${activeCount === 1 ? "hit" : "hits"} · ${config.steps} steps`
+                        : "mapping…"}
                     </span>
                   </div>
                   {patternForDisplay ? (
@@ -1272,7 +1272,7 @@ export function ScannerModal({
                   ) : (
                     <div className="preview-placeholder">
                       <LoaderCircle size={16} className="spin" />
-                      <span>Собираю паттерн из клеток…</span>
+                      <span>Building the pattern from cells…</span>
                     </div>
                   )}
                   {patternError ? (
@@ -1293,17 +1293,17 @@ export function ScannerModal({
                 >
                   <span>
                     {extracting && !canApply
-                      ? "Раскладываю по клеткам…"
+                      ? "Mapping cells…"
                       : isSongScan
-                        ? `Применить песню в плеер`
-                        : "Применить в плеер"}
+                        ? "Apply song to player"
+                        : "Apply to player"}
                   </span>
                   <ArrowRight size={18} />
                 </button>
                 <p>
                   {isSongScan
-                    ? "Паттерны A, B, C, структура и конфиг заменят текущую песню. В плеере можно переключиться в SONG и поправить любую клетку."
-                    : "Паттерн и конфиг заменят текущую страницу. Шаги и звук можно будет поправить в плеере."}
+                    ? "Patterns A, B, C, the structure and config replace the current song. You can switch to SONG in the studio and edit any cell."
+                    : "The pattern and config replace the current page. Steps and sound stay editable in the studio."}
                 </p>
               </div>
             </>

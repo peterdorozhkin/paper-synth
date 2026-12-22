@@ -3,11 +3,12 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { TemplateSheet } from "@/components/TemplateSheet";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const metadata: Metadata = {
-  title: "Шаблон страницы — paper synth",
+  title: "Page template — paper synth",
   description:
-    "Печатный шаблон страницы для paper synth: сетка 8 × 16 или 8 × 32, поля конфига BPM, SWING, STEPS и PATCH.",
+    "Printable paper synth page template: 8 × 16 or 8 × 32 grid with BPM, SWING, STEPS and PATCH config fields.",
 };
 
 export default function TemplatePage() {
@@ -16,21 +17,24 @@ export default function TemplatePage() {
       <header className="template-top no-print">
         <Link href="/" className="template-back">
           <ArrowLeft size={15} />
-          В студию
+          Back to studio
         </Link>
         <div className="template-brand">
           <Logo size={22} />
           <span>paper synth</span>
         </div>
-        <span className="template-top-note">ШАБЛОН СТРАНИЦЫ · A4</span>
+        <div className="template-top-right">
+          <span className="template-top-note">PAGE TEMPLATE · A4</span>
+          <ThemeToggle compact />
+        </div>
       </header>
 
       <div className="template-heading no-print">
-        <p className="eyebrow">ПЕЧАТЬ · A4 · Ч/Б И ЦВЕТ</p>
-        <h1>Страница для тетради.</h1>
+        <p className="eyebrow">PRINT · A4 · B&amp;W OR COLOR</p>
+        <h1>A page for your notebook.</h1>
         <p>
-          Выберите 16 или 32 шага, распечатайте и заполните от руки. Сканер понимает и
-          распечатанный шаблон, и такую же сетку, нарисованную в обычной тетради в клетку.
+          Pick 16 or 32 steps, print it and fill it in by hand. The scanner understands both
+          the printed template and a hand-drawn grid in a regular squared notebook.
         </p>
       </div>
 

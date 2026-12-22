@@ -162,14 +162,14 @@ export function ScanOverlay({
     aspectRatio: `${width} / ${height}`,
   } as CSSProperties;
 
-  const labels = ["Левый верх", "Правый верх", "Правый низ", "Левый низ"];
+  const labels = ["top left", "top right", "bottom right", "bottom left"];
 
   return (
     <div className="review-frame" ref={frameRef} style={frameStyle}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={imageUrl}
-        alt="Снятая страница тетради"
+        alt="Captured notebook page"
         width={width}
         height={height}
         draggable={false}
@@ -218,7 +218,7 @@ export function ScanOverlay({
           type="button"
           className="corner-handle"
           style={{ left: `${(point.x / width) * 100}%`, top: `${(point.y / height) * 100}%` }}
-          aria-label={`Угол сетки: ${labels[index]}. Перетащите или двигайте стрелками.`}
+          aria-label={`Grid corner: ${labels[index]}. Drag it or use arrow keys.`}
           onPointerDown={(event) => handlePointerDown(index, event)}
           onPointerMove={handlePointerMove}
           onPointerUp={endDrag}

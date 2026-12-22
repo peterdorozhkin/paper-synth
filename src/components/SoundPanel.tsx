@@ -2,6 +2,7 @@
 
 import { RotateCcw, Volume2 } from "lucide-react";
 import { TRACKS, type TrackId, type TrackSettings } from "@/lib/types";
+import { Knob } from "./Knob";
 
 interface SoundPanelProps {
   trackId: TrackId;
@@ -18,51 +19,14 @@ interface SoundPanelProps {
   onAudition: () => void;
 }
 
-interface ParamSliderProps {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  display: string;
-  onChange: (value: number) => void;
-}
-
-function ParamSlider({
-  label,
-  value,
-  min,
-  max,
-  step = 0.01,
-  display,
-  onChange,
-}: ParamSliderProps) {
-  const percent = `${((value - min) / (max - min)) * 100}%`;
-  return (
-    <label className="param">
-      <span className="param-head">
-        <span className="param-label">{label}</span>
-        <span className="param-value">{display}</span>
-      </span>
-      <input
-        className="range range-light"
-        style={{ ["--fill" as string]: percent }}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        aria-label={label}
-      />
-    </label>
-  );
-}
-
 function formatPan(pan: number): string {
   const amount = Math.round(Math.abs(pan) * 100);
   if (amount < 3) return "C";
   return `${pan < 0 ? "L" : "R"} ${amount}`;
+}
+
+function differs(a: number, b: number): boolean {
+  return Math.abs(a - b) > 0.02;
 }
 
 export function SoundPanel({
@@ -84,17 +48,18 @@ export function SoundPanel({
   const tuneSemitones = Math.round(settings.tune * 7);
   const decayPercent = Math.round(Math.pow(2, settings.decay) * 100);
   const isEdited =
-    Math.abs(settings.tune - trackDefault.tune) > 0.02 ||
-    Math.abs(settings.decay - trackDefault.decay) > 0.02 ||
-    Math.abs(settings.pan - trackDefault.pan) > 0.02 ||
-    Math.abs(settings.level - trackDefault.level) > 0.02;
+    differs(settings.tune, trackDefault.tune) ||
+    differs(settings.decay, trackDefault.decay) ||
+    differs(settings.pan, trackDefault.pan) ||
+    differs(settings.level, trackDefault.level);
+  const masterEdited = differs(drive, driveDefault) || differs(space, spaceDefault);
 
   return (
-    <aside className="sound-card card" aria-label="Настройки звука">
+    <aside className="sound-card card" aria-label="Voice and master controls">
       <div className="card-head">
-        <span className="eyebrow">ЗВУК</span>
+        <span className="eyebrow">SOUND</span>
         <span className="card-index">
-          ГОЛОС {String(index + 1).padStart(2, "0")} / 08
+          VOICE {String(index + 1).padStart(2, "0")} / 08
         </span>
       </div>
 
@@ -102,7 +67,7 @@ export function SoundPanel({
         <div>
           <h2 className="sound-name">{track.name}</h2>
           <p className="sound-sub">
-            {track.ru} <span>·</span> {track.sound}
+            {track.note} <span>·</span> {track.sound}
           </p>
         </div>
         <div className="sound-actions">
@@ -110,8 +75,8 @@ export function SoundPanel({
             type="button"
             className="icon-btn"
             onClick={onResetTrack}
-            title="Сбросить настройки голоса"
-            aria-label="Сбросить настройки голоса"
+            title="Reset voice settings"
+            aria-label="Reset voice settings"
             disabled={!isEdited}
           >
             <RotateCcw size={14} />
@@ -120,82 +85,90 @@ export function SoundPanel({
             type="button"
             className="audition-btn"
             onClick={onAudition}
-            title="Прослушать голос"
-            aria-label={`Прослушать голос ${track.name}`}
+            title="Audition voice"
+            aria-label={`Audition voice ${track.name}`}
           >
             <Volume2 size={15} />
-            <span>Слушать</span>
+            <span>Audition</span>
           </button>
         </div>
       </div>
       <p className="sound-hint">{track.hint}</p>
 
-      <div className="params">
-        <ParamSlider
-          label="УРОВЕНЬ"
+      <div className="params knobs-grid">
+        <Knob
+          label="LEVEL"
           value={settings.level}
           min={0}
           max={1}
-          display={`${Math.round(settings.level * 100)}`}
+          step={0.01}
+          valueText={`${Math.round(settings.level * 100)}`}
           onChange={(value) => onSettingChange("level", value)}
+          onDoubleClick={() => onSettingChange("level", trackDefault.level)}
         />
-        <ParamSlider
-          label="ТЮН"
+        <Knob
+          label="TUNE"
           value={settings.tune}
           min={-1}
           max={1}
-          display={`${tuneSemitones > 0 ? "+" : ""}${tuneSemitones} st`}
+          step={0.02}
+          valueText={`${tuneSemitones > 0 ? "+" : ""}${tuneSemitones} st`}
           onChange={(value) => onSettingChange("tune", value)}
+          onDoubleClick={() => onSettingChange("tune", trackDefault.tune)}
         />
-        <ParamSlider
-          label="ДЕКЕЙ"
+        <Knob
+          label="DECAY"
           value={settings.decay}
           min={-1}
           max={1}
-          display={`${decayPercent}%`}
+          step={0.02}
+          valueText={`${decayPercent}%`}
           onChange={(value) => onSettingChange("decay", value)}
+          onDoubleClick={() => onSettingChange("decay", trackDefault.decay)}
         />
-        <ParamSlider
-          label="ПАНОРАМА"
+        <Knob
+          label="PAN"
           value={settings.pan}
           min={-1}
           max={1}
-          display={formatPan(settings.pan)}
+          step={0.02}
+          valueText={formatPan(settings.pan)}
           onChange={(value) => onSettingChange("pan", Math.abs(value) < 0.04 ? 0 : value)}
+          onDoubleClick={() => onSettingChange("pan", trackDefault.pan)}
         />
       </div>
 
       <div className="master-block">
         <div className="card-head master-head">
-          <span className="eyebrow">ХАРАКТЕР</span>
-          <span className="card-index">ОБЩИЙ BUS</span>
+          <span className="eyebrow">CHARACTER</span>
+          <span className="card-index">MASTER BUS</span>
         </div>
-        <div className="params params-master">
-          <ParamSlider
+        <div className="params params-master knobs-grid">
+          <Knob
             label="DRIVE"
             value={drive}
             min={0}
             max={1}
-            display={`${Math.round(drive * 100)}`}
+            step={0.01}
+            valueText={`${Math.round(drive * 100)}`}
             onChange={onDriveChange}
+            onDoubleClick={() => onDriveChange(driveDefault)}
           />
-          <ParamSlider
+          <Knob
             label="SPACE"
             value={space}
             min={0}
             max={1}
-            display={`${Math.round(space * 100)}`}
+            step={0.01}
+            valueText={`${Math.round(space * 100)}`}
             onChange={onSpaceChange}
+            onDoubleClick={() => onSpaceChange(spaceDefault)}
           />
         </div>
         <div className="master-legend">
-          <span>сухо</span>
-          <span>
-            {drive === driveDefault && space === spaceDefault
-              ? "патч по умолчанию"
-              : "настроено вручную"}
-          </span>
-          <span>просторно</span>
+          <span>dry</span>
+          <span>{masterEdited ? "hand-tuned" : "at patch default"}</span>
+          <span>spacious</span>
         </div>
       </div>
     </aside>

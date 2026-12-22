@@ -52,25 +52,25 @@ export function SongPanel({
   const activeLetter = song.arrangement[activeTokenIndex] ?? null;
 
   return (
-    <section className="song-panel card" aria-label="Структура песни">
+    <section className="song-panel card" aria-label="Song structure">
       <div className="song-panel-head">
         <div className="song-panel-title">
           <span className="eyebrow">
             <Repeat2 size={12} aria-hidden="true" /> SONG MODE
           </span>
-          <h2>Песня из паттернов</h2>
+          <h2>Song from patterns</h2>
         </div>
         <div className="song-panel-stats">
-          <span className="meta-chip">{song.sections.length} паттерна</span>
+          <span className="meta-chip">{song.sections.length} patterns</span>
           <span className="meta-chip">
-            {song.arrangement.length} × {song.steps} шагов
+            {song.arrangement.length} × {song.steps} steps
           </span>
         </div>
       </div>
 
       <div className="song-panel-body">
         <label className="song-arrangement-field">
-          <span className="song-field-label">ПОРЯДОК ПАТТЕРНОВ</span>
+          <span className="song-field-label">PATTERN ORDER</span>
           <input
             className={`song-arrangement-input ${invalid.length > 0 ? "is-invalid" : ""}`}
             value={draft}
@@ -78,21 +78,21 @@ export function SongPanel({
             placeholder="A A A A B C A"
             spellCheck={false}
             autoComplete="off"
-            aria-label="Порядок паттернов буквами"
+            aria-label="Pattern order as letters"
           />
           <span className="song-field-hint">
             {invalid.length > 0 ? (
               <>
-                <AlertCircle size={12} aria-hidden="true" /> Нет паттернов:{" "}
-                {invalid.join(", ")} — выберите из {Array.from(available).join(", ")}
+                <AlertCircle size={12} aria-hidden="true" /> Missing patterns:{" "}
+                {invalid.join(", ")} — pick from {Array.from(available).join(", ")}
               </>
             ) : (
-              "Буквы идут сверху вниз по листу: A, B, C… Пробелы и запятые не важны."
+              "Letters follow the sheet top-to-bottom: A, B, C… Spaces and commas are optional."
             )}
           </span>
         </label>
 
-        <div className="song-sections" role="group" aria-label="Паттерны песни">
+        <div className="song-sections" role="group" aria-label="Song patterns">
           {song.sections.map((section, index) => {
             const isSelected = section.letter === selectedLetter;
             const isPlaying = section.letter === playingLetter;
@@ -106,11 +106,11 @@ export function SongPanel({
                 }`}
                 onClick={() => onSelectSection(section.letter)}
                 aria-pressed={isSelected}
-                title={`Паттерн ${section.letter}: ${active} ударов`}
+                title={`Pattern ${section.letter}: ${active} ${active === 1 ? "hit" : "hits"}`}
               >
                 <b>{section.letter}</b>
                 <span>
-                  {pad2(index + 1)} · {active} уд.
+                  {pad2(index + 1)} · {active} {active === 1 ? "hit" : "hits"}
                 </span>
                 {isPlaying ? <i className="song-section-live" aria-hidden="true" /> : null}
               </button>
@@ -119,7 +119,7 @@ export function SongPanel({
         </div>
       </div>
 
-      <div className="song-timeline" aria-label="Последовательность воспроизведения">
+      <div className="song-timeline" aria-label="Playback sequence">
         {song.arrangement.map((letter, index) => (
           <span
             key={`${letter}-${index}`}

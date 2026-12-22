@@ -16,7 +16,7 @@ export interface TrackDef {
   id: TrackId;
   name: string;
   sound: string;
-  ru: string;
+  note: string;
   hint: string;
 }
 
@@ -123,14 +123,14 @@ export const SWING_MAX = 75;
 export const STEP_PRESETS = [16, 32, 48, 64] as const;
 
 export const TRACKS: TrackDef[] = [
-  { id: "kick", name: "KICK", sound: "SUB", ru: "Бочка", hint: "Тёплый саб с коротким кликом" },
-  { id: "snare", name: "SNARE", sound: "DUST", ru: "Малый", hint: "Пыльный снейр с телом" },
-  { id: "clap", name: "CLAP", sound: "RAIN", ru: "Хлопок", hint: "Серия хлопков с дождливым хвостом" },
-  { id: "hat", name: "HAT", sound: "TICK", ru: "Хэт", hint: "Металлический закрытый хэт" },
-  { id: "open", name: "OPEN", sound: "AIR", ru: "Открытый хэт", hint: "Воздушный открытый хэт" },
-  { id: "rim", name: "RIM", sound: "GLASS", ru: "Римшот", hint: "Стеклянный FM-щелчок" },
-  { id: "tom", name: "TOM", sound: "BONE", ru: "Том", hint: "Костяной том с падением высоты" },
-  { id: "dust", name: "DUST", sound: "TAPE", ru: "Текстура", hint: "Плёночный шум, реверс-свелл и треск" },
+  { id: "kick", name: "KICK", sound: "SUB", note: "Kick", hint: "Warm sub with a short click attack" },
+  { id: "snare", name: "SNARE", sound: "DUST", note: "Snare", hint: "Dusty snare with a papery body" },
+  { id: "clap", name: "CLAP", sound: "RAIN", note: "Clap", hint: "Clustered claps with a rainy tail" },
+  { id: "hat", name: "HAT", sound: "TICK", note: "Closed hat", hint: "Metallic closed hi-hat tick" },
+  { id: "open", name: "OPEN", sound: "AIR", note: "Open hat", hint: "Airy open hi-hat" },
+  { id: "rim", name: "RIM", sound: "GLASS", note: "Rimshot", hint: "Glassy FM rim click" },
+  { id: "tom", name: "TOM", sound: "BONE", note: "Tom", hint: "Bone-dry tom with a pitch drop" },
+  { id: "dust", name: "DUST", sound: "TAPE", note: "Texture", hint: "Tape hiss, reverse swells and crackle" },
 ];
 
 export const TRACK_IDS: TrackId[] = TRACKS.map((track) => track.id);
@@ -140,7 +140,7 @@ export const KITS: Record<KitId, KitDef> = {
     id: "dust",
     letter: "A",
     name: "DUST",
-    desc: "Тёплый саб, зерно, 2-step",
+    desc: "Warm sub, tape grain, 2-step",
     bpm: 92,
     swing: 56,
     drive: 0.18,
@@ -150,7 +150,7 @@ export const KITS: Record<KitId, KitDef> = {
     id: "glass",
     letter: "B",
     name: "GLASS",
-    desc: "Колкий металл, воздух, ломаный ритм",
+    desc: "Prickly metal, air, broken rhythm",
     bpm: 118,
     swing: 54,
     drive: 0.28,
@@ -160,7 +160,7 @@ export const KITS: Record<KitId, KitDef> = {
     id: "rain",
     letter: "C",
     name: "RAIN",
-    desc: "Мягкая атака, длинный тёмный хвост",
+    desc: "Soft attack, long dark tail",
     bpm: 76,
     swing: 60,
     drive: 0.12,

@@ -25,7 +25,7 @@ export function TemplateSheet() {
   return (
     <div className="template-wrap">
       <div className="template-toolbar no-print">
-        <div className="template-tabs" role="group" aria-label="Количество шагов">
+        <div className="template-tabs" role="group" aria-label="Step count">
           {([16, 32] as TemplateSteps[]).map((option) => (
             <button
               key={option}
@@ -34,23 +34,23 @@ export function TemplateSheet() {
               onClick={() => setSteps(option)}
               aria-pressed={steps === option}
             >
-              {option} шагов
+              {option} steps
             </button>
           ))}
         </div>
         <button type="button" className="print-btn" onClick={() => window.print()}>
           <Printer size={16} />
-          Печать / PDF
+          Print / PDF
         </button>
       </div>
 
       <p className="template-hint no-print">
-        Распечатайте лист или перерисуйте раскладку в свою тетрадь. Заполняйте конфиг
-        крупно: <b>BPM</b>, <b>SWING</b>, <b>STEPS</b>, <b>PATCH</b>. Патчи:{" "}
+        Print the sheet or redraw the layout in your own squared notebook. Write the config
+        large: <b>BPM</b>, <b>SWING</b>, <b>STEPS</b>, <b>PATCH</b>. Patches:{" "}
         <b>A — DUST</b>, <b>B — GLASS</b>, <b>C — RAIN</b>.
       </p>
 
-      <article className="sheet" data-steps={steps} style={style} aria-label="Шаблон страницы">
+      <article className="sheet" data-steps={steps} style={style} aria-label="Page template">
         <header className="sheet-topline">
           <div className="sheet-brand">
             <Logo size={19} />
@@ -60,7 +60,7 @@ export function TemplateSheet() {
           <span className="sheet-serial">SHEET 01 · {steps} STEPS</span>
         </header>
 
-        <section className="sheet-config" aria-label="Конфиг">
+        <section className="sheet-config" aria-label="Config">
           {configFields.map((field) => (
             <div className="sheet-field" key={field.label}>
               <span className="sheet-field-label">{field.label}</span>
@@ -71,7 +71,7 @@ export function TemplateSheet() {
         </section>
 
         <div className="sheet-grid">
-          <div className="sheet-corner">ГОЛОС</div>
+          <div className="sheet-corner">VOICE</div>
           {numbers.map((index) => (
             <div
               key={`num-${index}`}
@@ -85,7 +85,7 @@ export function TemplateSheet() {
             <Fragment key={track.id}>
               <div className="sheet-track">
                 <b>{track.name}</b>
-                <span>{track.ru}</span>
+                <span>{track.note}</span>
               </div>
               {numbers.map((index) => (
                 <div
@@ -99,25 +99,25 @@ export function TemplateSheet() {
 
         <div className="sheet-legend">
           <span>
-            <b>8 голосов</b> — строки
+            <b>8 voices</b> — rows
           </span>
           <span>
-            <b>{steps} шагов</b> — столбцы, по 4 клетки в доле
+            <b>{steps} steps</b> — columns, 4 cells per beat
           </span>
           <span>
-            <b>Закрасьте</b> активные клетки
+            <b>Fill</b> the active cells
           </span>
         </div>
 
-        <section className="sheet-notes" aria-label="Заметки">
-          <span className="sheet-notes-title">ЗАМЕТКИ</span>
+        <section className="sheet-notes" aria-label="Notes">
+          <span className="sheet-notes-title">NOTES</span>
           <div className="sheet-notes-lines" />
         </section>
 
         <footer className="sheet-footer">
-          <span>A — DUST · тёплый саб, зерно</span>
-          <span>B — GLASS · металл, воздух</span>
-          <span>C — RAIN · мягко, длинный хвост</span>
+          <span>A — DUST · warm sub, grain</span>
+          <span>B — GLASS · metal, air</span>
+          <span>C — RAIN · soft, long tail</span>
         </footer>
       </article>
     </div>

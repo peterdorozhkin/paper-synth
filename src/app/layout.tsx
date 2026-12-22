@@ -1,37 +1,39 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, Golos_Text, JetBrains_Mono } from "next/font/google";
+import { Caveat, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
-const golos = Golos_Text({
-  variable: "--font-golos",
-  subsets: ["cyrillic", "latin"],
-  weight: ["400", "500", "600", "700", "800", "900"],
+const display = Space_Grotesk({
+  variable: "--font-display",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
 const jetbrains = JetBrains_Mono({
   variable: "--font-jetbrains",
-  subsets: ["cyrillic", "latin"],
-  weight: ["400", "500", "600"],
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 });
 
 const caveat = Caveat({
   variable: "--font-caveat",
-  subsets: ["cyrillic", "latin"],
+  subsets: ["latin"],
   weight: ["500", "600", "700"],
   display: "swap",
 });
 
+const themeScript = `(function(){try{var t=localStorage.getItem('papersynth.theme');if(t!=='dark'&&t!=='light')t='light';document.documentElement.dataset.theme=t;document.documentElement.style.colorScheme=t;}catch(e){document.documentElement.dataset.theme='light';}})();`;
+
 export const metadata: Metadata = {
-  title: "paper synth — бумажная драм-машина",
+  title: "paper synth — paper drum machine",
   description:
-    "Драм-машина, которая читает ритм с бумажной тетради: нарисуйте шаги в клеточках, подпишите BPM, SWING, STEPS и PATCH — камера превратит страницу в бит.",
+    "A drum machine that reads rhythms from squared notebook paper: draw steps in cells, write BPM, SWING, STEPS and PATCH by hand, and let your camera turn the page into a beat.",
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b0b09",
-  colorScheme: "dark",
+  themeColor: "#f1ede3",
+  colorScheme: "light dark",
   width: "device-width",
   initialScale: 1,
 };
@@ -39,9 +41,14 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="ru"
-      className={`${golos.variable} ${jetbrains.variable} ${caveat.variable} h-full antialiased`}
+      lang="en"
+      data-theme="light"
+      suppressHydrationWarning
+      className={`${display.variable} ${jetbrains.variable} ${caveat.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="min-h-full">{children}</body>
     </html>
   );

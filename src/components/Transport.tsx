@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type RefObject } from "react";
-import { Minus, Play, Plus, Square } from "lucide-react";
+import { Play, Square } from "lucide-react";
 import type { DrumEngine } from "@/lib/audio";
 import {
   BPM_MAX,
@@ -11,6 +11,7 @@ import {
   clamp,
   type KitId,
 } from "@/lib/types";
+import { Knob } from "./Knob";
 import { LevelMeter } from "./LevelMeter";
 
 interface TransportProps {
@@ -56,7 +57,7 @@ function BpmInput({
       inputMode="numeric"
       pattern="[0-9]*"
       maxLength={3}
-      aria-label="Темп в BPM"
+      aria-label="Tempo in BPM"
       onChange={(event) => {
         const next = event.target.value.replace(/\D/g, "").slice(0, 3);
         setDraft(next);
@@ -100,16 +101,15 @@ export function Transport({
   const stepOptions = Array.from(new Set<number>([...STEP_PRESETS, steps])).sort(
     (a, b) => a - b,
   );
-  const swingFill = `${((swing - 50) / 25) * 100}%`;
 
   return (
-    <section className="transport card" aria-label="Транспорт">
+    <section className="transport card" aria-label="Transport">
       <div className="transport-play-wrap">
         <button
           type="button"
           className={`play-btn ${isPlaying ? "is-playing" : ""}`}
           onClick={onTogglePlay}
-          aria-label={isPlaying ? "Остановить воспроизведение" : "Запустить воспроизведение"}
+          aria-label={isPlaying ? "Stop playback" : "Start playback"}
           aria-pressed={isPlaying}
         >
           <span className="play-btn-icon">
@@ -128,49 +128,37 @@ export function Transport({
       <span className="transport-divider" aria-hidden="true" />
 
       <div className="ctl ctl-bpm">
-        <span className="ctl-label">BPM</span>
-        <div className="bpm-stepper">
-          <button
-            type="button"
-            className="step-btn"
-            onClick={() => onBpmChange(clamp(bpm - 1, BPM_MIN, BPM_MAX))}
-            aria-label="Уменьшить темп"
-          >
-            <Minus size={13} />
-          </button>
-          <BpmInput value={bpm} onChange={onBpmChange} />
-          <button
-            type="button"
-            className="step-btn"
-            onClick={() => onBpmChange(clamp(bpm + 1, BPM_MIN, BPM_MAX))}
-            aria-label="Увеличить темп"
-          >
-            <Plus size={13} />
-          </button>
-        </div>
+        <Knob
+          label="BPM"
+          value={bpm}
+          min={BPM_MIN}
+          max={BPM_MAX}
+          step={1}
+          size="lg"
+          valueText={`${bpm} beats per minute`}
+          ariaLabel="Tempo in BPM"
+          onChange={onBpmChange}
+          readout={<BpmInput value={bpm} onChange={onBpmChange} />}
+        />
       </div>
 
       <div className="ctl ctl-swing">
-        <div className="ctl-head">
-          <span className="ctl-label">SWING</span>
-          <span className="ctl-value">{swing}%</span>
-        </div>
-        <input
-          className="range range-light"
-          style={{ ["--fill" as string]: swingFill }}
-          type="range"
+        <Knob
+          label="SWING"
+          value={swing}
           min={50}
           max={75}
           step={1}
-          value={swing}
-          onChange={(event) => onSwingChange(Number(event.target.value))}
-          aria-label="Свинг"
+          valueText={`${swing}%`}
+          ariaLabel="Swing amount"
+          onChange={onSwingChange}
+          readout={`${swing}%`}
         />
       </div>
 
       <div className="ctl ctl-steps">
         <span className="ctl-label">STEPS</span>
-        <div className="seg" role="group" aria-label="Количество шагов">
+        <div className="seg" role="group" aria-label="Step count">
           {stepOptions.map((option) => (
             <button
               key={option}
@@ -187,7 +175,7 @@ export function Transport({
 
       <div className="ctl ctl-kit">
         <span className="ctl-label">PATCH</span>
-        <div className="seg seg-kit" role="group" aria-label="Набор звуков">
+        <div className="seg seg-kit" role="group" aria-label="Sound patch">
           {KIT_LIST.map((item) => (
             <button
               key={item.id}
