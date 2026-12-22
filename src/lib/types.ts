@@ -130,7 +130,7 @@ export const TRACKS: TrackDef[] = [
   { id: "open", name: "OPEN", sound: "AIR", note: "Open hat", hint: "Airy open hi-hat" },
   { id: "rim", name: "RIM", sound: "GLASS", note: "Rimshot", hint: "Glassy FM rim click" },
   { id: "tom", name: "TOM", sound: "BONE", note: "Tom", hint: "Bone-dry tom with a pitch drop" },
-  { id: "dust", name: "DUST", sound: "GRAIN", note: "Granular texture", hint: "Broken digital grains with a dark resonant tail" },
+  { id: "dust", name: "TOM FX", sound: "SPECTRAL", note: "Spectral tom", hint: "Deep pitch bend, metallic FM resonance and a subtle double-strike" },
 ];
 
 export const TRACK_IDS: TrackId[] = TRACKS.map((track) => track.id);

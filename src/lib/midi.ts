@@ -2,7 +2,7 @@ import { TRACK_IDS, type MuteMap, type Page, type Song, type TrackId } from "./t
 
 // General MIDI percussion, channel 10. Cabasa stands in for the texture voice.
 const notes: Record<TrackId, number> = {
-  kick: 36, snare: 38, clap: 39, hat: 42, open: 46, rim: 37, tom: 45, dust: 69,
+  kick: 36, snare: 38, clap: 39, hat: 42, open: 46, rim: 37, tom: 45, dust: 41,
 };
 const stepTicks = 120;
 

@@ -1,4 +1,4 @@
-import { renderDustGrain } from "./dust";
+import { renderTomFx } from "./dust";
 import {
   clamp,
   TRACK_IDS,
@@ -46,8 +46,8 @@ interface KitSynth {
   rimDecay: number;
   tomF: number;
   tomDecay: number;
-  dustF: number;
-  dustDecay: number;
+  tomFxF: number;
+  tomFxDecay: number;
   masterCut: number;
   reverbSeconds: number;
   reverbDecay: number;
@@ -74,8 +74,8 @@ const KIT_SYNTH: Record<KitId, KitSynth> = {
     rimDecay: 0.085,
     tomF: 88,
     tomDecay: 0.32,
-    dustF: 1120,
-    dustDecay: 0.46,
+    tomFxF: 105,
+    tomFxDecay: 0.43,
     masterCut: 13200,
     reverbSeconds: 2.6,
     reverbDecay: 2.6,
@@ -100,8 +100,8 @@ const KIT_SYNTH: Record<KitId, KitSynth> = {
     rimDecay: 0.06,
     tomF: 112,
     tomDecay: 0.2,
-    dustF: 1850,
-    dustDecay: 0.3,
+    tomFxF: 142,
+    tomFxDecay: 0.29,
     masterCut: 16800,
     reverbSeconds: 1.8,
     reverbDecay: 3.1,
@@ -126,8 +126,8 @@ const KIT_SYNTH: Record<KitId, KitSynth> = {
     rimDecay: 0.14,
     tomF: 78,
     tomDecay: 0.42,
-    dustF: 840,
-    dustDecay: 0.58,
+    tomFxF: 82,
+    tomFxDecay: 0.53,
     masterCut: 9800,
     reverbSeconds: 3.6,
     reverbDecay: 2.15,
@@ -145,7 +145,7 @@ const REVERB_SEND: Record<TrackId, number> = {
   open: 0.3,
   rim: 0.42,
   tom: 0.16,
-  dust: 0.58,
+  dust: 0.32,
 };
 
 const DELAY_SEND: Record<TrackId, number> = {
@@ -156,7 +156,7 @@ const DELAY_SEND: Record<TrackId, number> = {
   open: 0.05,
   rim: 0.32,
   tom: 0.06,
-  dust: 0.26,
+  dust: 0.2,
 };
 
 const VELOCITY: Record<TrackId, number> = {
@@ -253,7 +253,7 @@ export class DrumEngine {
   private trackPan = {} as Record<TrackId, StereoPannerNode>;
 
   private noiseBuffer: AudioBuffer | null = null;
-  private dustBuffers: Partial<Record<KitId, AudioBuffer>> = {};
+  private tomFxBuffers: Partial<Record<KitId, AudioBuffer>> = {};
   private impulseBuffers: Partial<Record<KitId, AudioBuffer>> = {};
   private currentKit: KitId | null = null;
 
@@ -534,7 +534,7 @@ export class DrumEngine {
 
     if (kitChanged || this.currentKit !== this.data.kit) {
       this.currentKit = this.data.kit;
-      this.getDustBuffer(ctx, kit);
+      this.getTomFxBuffer(ctx, kit);
       if (this.convolver) {
         let impulse = this.impulseBuffers[this.data.kit];
         if (!impulse) {
@@ -638,7 +638,7 @@ export class DrumEngine {
 
   private humanizeOffset(id: TrackId): number {
     const kit = KIT_SYNTH[this.data.kit];
-    if (id === "kick" || id === "dust") return 0;
+    if (id === "kick") return 0;
     const amount = id === "hat" ? 0.7 : 1;
     return (Math.random() * 2 - 1) * kit.humanize * amount;
   }
@@ -695,7 +695,7 @@ export class DrumEngine {
         this.voiceTom(safeTime, vel, kit, pitch, decayMul);
         break;
       case "dust":
-        this.voiceDust(safeTime, vel, kit, pitch, decayMul);
+        this.voiceTomFx(safeTime, vel, kit, pitch, decayMul);
         break;
     }
   }
@@ -1075,28 +1075,28 @@ export class DrumEngine {
     skin.connect(bandpass).connect(skinGain).connect(out);
   }
 
-  private getDustBuffer(ctx: BaseAudioContext, kit: KitSynth): AudioBuffer {
-    let buffer = this.dustBuffers[this.data.kit];
+  private getTomFxBuffer(ctx: BaseAudioContext, kit: KitSynth): AudioBuffer {
+    let buffer = this.tomFxBuffers[this.data.kit];
     if (!buffer) {
-      const samples = renderDustGrain(ctx.sampleRate, kit.dustF, kit.dustDecay);
+      const samples = renderTomFx(ctx.sampleRate, kit.tomFxF, kit.tomFxDecay);
       buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
       buffer.copyToChannel(samples, 0);
-      this.dustBuffers[this.data.kit] = buffer;
+      this.tomFxBuffers[this.data.kit] = buffer;
     }
     return buffer;
   }
 
-  private voiceDust(t: number, vel: number, kit: KitSynth, pitch: number, decayMul: number): void {
+  private voiceTomFx(t: number, vel: number, kit: KitSynth, pitch: number, decayMul: number): void {
     const ctx = this.ctx as BaseAudioContext;
-    const buffer = this.getDustBuffer(ctx, kit);
+    const buffer = this.getTomFxBuffer(ctx, kit);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const rate = pitch * (.992 + Math.random() * .016);
     source.playbackRate.setValueAtTime(rate, t);
-    const duration = Math.min(buffer.duration / rate, .085 + kit.dustDecay * 1.9 * decayMul);
+    const duration = Math.min(buffer.duration / rate, .085 + kit.tomFxDecay * 1.9 * decayMul);
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(.72 * vel, t);
-    gain.gain.setValueAtTime(.72 * vel, t + duration * .5);
+    gain.gain.setValueAtTime(.84 * vel, t);
+    gain.gain.setValueAtTime(.84 * vel, t + duration * .5);
     gain.gain.exponentialRampToValueAtTime(.0001, t + duration);
     source.connect(gain).connect(this.trackIn.dust);
     source.start(t);
