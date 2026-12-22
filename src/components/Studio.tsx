@@ -663,9 +663,9 @@ export function Studio() {
             <Printer size={15} />
             <span>Template</span>
           </a>
-          <button type="button" className="top-link header-skin" aria-label={`Switch instrument theme to ${silver ? "Midnight" : "Default"}`}
-            title={`Instrument theme: ${silver ? "Default" : "Midnight"}`} onClick={() => handleSkinChange(!silver)}>
-            <Palette size={15} aria-hidden="true" /><span>{silver ? "Default" : "Midnight"}</span>
+          <button type="button" className="top-link header-skin" aria-label={`Switch instrument theme to ${silver ? "Midnight" : "Winter"}`}
+            title={`Instrument theme: ${silver ? "Winter" : "Midnight"}`} onClick={() => handleSkinChange(!silver)}>
+            <Palette size={15} aria-hidden="true" /><span>{silver ? "Winter" : "Midnight"}</span>
           </button>
           <ThemeToggle compact />
         </nav>
