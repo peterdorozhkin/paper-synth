@@ -4456,15 +4456,18 @@ body { background-image: none; }
 /* The Default finish is an open, almost paper-like instrument panel. */
 .app[data-knob-skin="silver"] {
   isolation: isolate;
-  --accent: #addb35;
-  --accent-soft: #d3ef86;
+  --accent: #1a1b18;
+  --accent-soft: #444743;
+  --on-accent: #f5f6f1;
+  --orange: var(--accent);
   --ambient-base: linear-gradient(128deg, #f3f0e5 0%, #e5e9e9 48%, #eae5ef 100%);
   --ambient-plane: linear-gradient(165deg, #ffffff50, transparent 58%),
     linear-gradient(112deg, #e9edd6 0%, #e8eee8 32%, #e0e6f0 63%, #eee1eb 100%);
 }
 :root[data-theme="dark"] .app[data-knob-skin="silver"] {
-  --accent: #c2f542;
-  --accent-soft: #e0ff9a;
+  --accent: #f6f7f2;
+  --accent-soft: #d6d8d2;
+  --on-accent: #151714;
 }
 .ambient-field { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--ambient-base); }
 :root[data-theme="dark"] .ambient-field { display: none; }
@@ -4531,7 +4534,7 @@ body { background-image: none; }
   --on-accent: #08170c;
 }
 .app[data-knob-skin="classic"] :is(.scan-card, .scan-modal) { --accent: #76c247; --accent-soft: #b8e595; --on-accent: #08170c; }
-.app[data-knob-skin="silver"] :is(.scan-card, .scan-modal) { --accent: #c2f542; --accent-soft: #e0ff9a; --on-accent: #12110e; }
+.app[data-knob-skin="silver"] :is(.scan-card, .scan-modal) { --accent: #f6f7f2; --accent-soft: #d6d8d2; --on-accent: #151714; }
 :root .app[data-knob-skin="classic"] .track-row.is-selected {
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 23%, transparent), transparent 92%);
 }
@@ -4564,6 +4567,11 @@ body { background-image: none; }
   box-shadow: 0 0 7px color-mix(in srgb, var(--accent) 27%, transparent);
 }
 
-/* Themes use spacing and surfaces rather than outlines for large panels; interactive controls retain their borders. */
-.app :is(.card, .scan-card) { border-color: transparent; }
+/* Midnight uses surface contrast instead of decorative outlines. */
+.app[data-knob-skin="classic"] :is(.card, .scan-card) { border-color: transparent; }
 .app[data-knob-skin="classic"] .knobs-grid { border-color: transparent; box-shadow: none; }
+
+/* Keep labels legible against the inverted monochrome active surfaces. */
+.app[data-knob-skin="silver"] .hero mark,
+.app[data-knob-skin="silver"] .hero-actions button:hover,
+.app[data-knob-skin="silver"] .play-btn .play-btn-icon { color: var(--on-accent); }
