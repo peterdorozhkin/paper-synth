@@ -9,7 +9,7 @@ import {
   Printer,
 } from "lucide-react";
 import { DrumEngine, type EngineData, type EngineSongSection } from "@/lib/audio";
-import { createStarterGroove, isUserDraft, preserveLiveDraft } from "@/lib/grooves";
+import { createStarterGroove, isUserDraft, preserveLiveDraft, preserveSongDraft } from "@/lib/grooves";
 import {
   applyScanToPage,
   clonePattern,
@@ -93,6 +93,7 @@ export function Studio() {
     let restoredPage: Page | null = null;
     let restoredSong: Song | null = null;
     let retainPage = false;
+    let retainSong = false;
     const restoredMutes = emptyMutes();
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -109,18 +110,22 @@ export function Studio() {
     } catch {
       // Corrupted or unavailable storage must not break the studio.
     }
-    const fresh = createStarterGroove(restoredPage?.title);
+    const fresh = createStarterGroove([restoredPage?.title ?? "", restoredSong?.title ?? ""]);
     if (restoredPage && isUserDraft(restoredPage)) {
       try { preserveLiveDraft(window.localStorage, restoredPage, restoredMutes); }
       catch { retainPage = true; } // Never discard edits if storage is unavailable.
     }
     const nextPage = retainPage && restoredPage ? restoredPage : fresh.page;
     if (retainPage) setMutes(restoredMutes);
-    const nextSong = isUserDraft(restoredSong) && restoredSong ? restoredSong : fresh.song;
+    if (restoredSong && isUserDraft(restoredSong)) {
+      try { preserveSongDraft(window.localStorage, restoredPage ?? fresh.page, restoredSong, restoredMutes); }
+      catch { retainSong = true; } // Never discard a song if local storage is full or unavailable.
+    }
+    const nextSong = retainSong && restoredSong ? restoredSong : fresh.song;
     setPage(nextPage);
     setSong(nextSong);
     setSelectedSection(nextSong.arrangement[0] ?? nextSong.sections[0]?.letter ?? "1");
-    // LIVE always opens first; the restored song is still available in SONG.
+    // LIVE always opens first; SONG also starts fresh, with the old draft in Collection.
     setMode("live");
     setHydrated(true);
   }, []);
@@ -481,9 +486,10 @@ export function Studio() {
   const handleNewGroove = useCallback(() => {
     if (isUserDraft(mode === "song" ? song : page) && !window.confirm("Replace the current draft with a new groove? Save a copy to Collection first if you want to keep it.")) return;
     const fresh = createStarterGroove(mode === "song" ? song.title : page.title);
-    if (mode === "live") {
-      try { preserveLiveDraft(window.localStorage, page, mutes); } catch { /* User confirmed replacement. */ }
-    }
+    try {
+      if (mode === "live") preserveLiveDraft(window.localStorage, page, mutes);
+      else preserveSongDraft(window.localStorage, page, song, mutes);
+    } catch { /* User confirmed replacement. */ }
     engineRef.current?.stop();
     setIsPlaying(false);
     setCurrentSection(0);

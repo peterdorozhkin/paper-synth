@@ -1,4 +1,4 @@
-import { clonePattern, createSeedPage, defaultTrackSettings, emptyMutes, patternFromSteps, sanitizeStoredPage, type StepMap } from "./patterns";
+import { clonePattern, createSeedPage, defaultTrackSettings, emptyMutes, patternFromSteps, sanitizeStoredPage, sanitizeStoredSong, type StepMap } from "./patterns";
 import { KITS, TRACK_IDS, type KitId, type MuteMap, type Page, type Pattern, type Song, type TrackId } from "./types";
 
 type Range = [number, number];
@@ -66,8 +66,9 @@ function varyEnding(pattern: Pattern, style: Groove, random: () => number): Patt
 }
 
 /** Generate only after client hydration; keep SSR deterministic. */
-export function createStarterGroove(previousTitle?: string, random = Math.random, now = Date.now()): { page: Page; song: Song } {
-  const choices = GROOVES.filter(style => style.title !== previousTitle);
+export function createStarterGroove(previousTitle?: string | string[], random = Math.random, now = Date.now()): { page: Page; song: Song } {
+  const previousTitles = Array.isArray(previousTitle) ? previousTitle : [previousTitle];
+  const choices = GROOVES.filter(style => !previousTitles.includes(style.title));
   const style = choices[Math.floor(random() * choices.length)];
   const pattern = buildPattern(style, random);
   const kit = KITS[style.kit];
@@ -84,20 +85,36 @@ export function createStarterGroove(previousTitle?: string, random = Math.random
     pattern, trackSettings: settings, drive: style.drive, space: style.space,
     source: "seed", createdAt: now, updatedAt: now,
   };
+  // Each song has a main groove, a ghost-hit variation, and a contrasting
+  // break/fill. Its structure is selected independently rather than repeating
+  // the same fixed four bars on every visit.
+  const variation = varyEnding(pattern, style, random);
+  const fill = varyEnding(variation, style, random);
+  const breakStep = style.steps - 16 + (random() < .5 ? 10 : 14);
+  fill.kick[breakStep] = !fill.kick[breakStep];
+  const arrangements = [
+    ["1", "1", "2", "1", "1", "2", "3", "1"],
+    ["1", "2", "1", "2", "3", "3", "2", "1"],
+    ["1", "1", "2", "3", "1", "2", "3", "1"],
+    ["1", "2", "2", "1", "3", "1", "2", "1"],
+    ["1", "1", "1", "2", "3", "2", "1", "3"],
+  ];
+  const arrangement = arrangements[Math.floor(random() * arrangements.length)];
   return {
     page,
     song: {
       id: "song-01", title: style.title, bpm, swing, steps: style.steps, kit: kit.id,
       sections: [
         { letter: "1", steps: style.steps, pattern: clonePattern(pattern) },
-        { letter: "2", steps: style.steps, pattern: varyEnding(pattern, style, random) },
+        { letter: "2", steps: style.steps, pattern: variation },
+        { letter: "3", steps: style.steps, pattern: fill },
       ],
-      arrangement: ["1", "1", "2", "1"], source: "seed", createdAt: now, updatedAt: now,
+      arrangement, source: "seed", createdAt: now, updatedAt: now,
     },
   };
 }
 
-/** Never overwrite scanned, opened or edited work on a page refresh. */
+/** Identify scanned, opened or edited work before replacing a starter. */
 export function isUserDraft(entry: Page | Song | null): boolean {
   return Boolean(entry && (entry.source !== "seed" || entry.updatedAt !== entry.createdAt));
 }
@@ -118,5 +135,25 @@ export function readPreviousLiveDraft(storage: Pick<Storage, "getItem">): Previo
     const mutes = emptyMutes();
     for (const id of TRACK_IDS) mutes[id] = value?.mutes?.[id] === true;
     return { page, mutes };
+  } catch { return null; }
+}
+
+const PREVIOUS_SONG_KEY = "papersynth.previous-song-draft.v1";
+export type PreviousSongDraft = { page: Page; song: Song; mutes: MuteMap };
+
+/** A song draft includes the mixer/voice settings from its companion page. */
+export function preserveSongDraft(storage: Pick<Storage, "setItem">, page: Page, song: Song, mutes: MuteMap) {
+  if (isUserDraft(song)) storage.setItem(PREVIOUS_SONG_KEY, JSON.stringify({ page, song, mutes }));
+}
+
+export function readPreviousSongDraft(storage: Pick<Storage, "getItem">): PreviousSongDraft | null {
+  try {
+    const value = JSON.parse(storage.getItem(PREVIOUS_SONG_KEY) ?? "null");
+    const page = sanitizeStoredPage(value?.page);
+    const song = sanitizeStoredSong(value?.song);
+    if (!page || !song) return null;
+    const mutes = emptyMutes();
+    for (const id of TRACK_IDS) mutes[id] = value?.mutes?.[id] === true;
+    return { page, song, mutes };
   } catch { return null; }
 }

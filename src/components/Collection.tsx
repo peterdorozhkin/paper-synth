@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { Download, Library, Save, Shuffle, Trash2, X } from "lucide-react";
 import { downloadWav } from "@/lib/wav";
 import { downloadMidi } from "@/lib/midi";
-import { readPreviousLiveDraft, type PreviousLiveDraft } from "@/lib/grooves";
+import { readPreviousLiveDraft, readPreviousSongDraft, type PreviousLiveDraft, type PreviousSongDraft } from "@/lib/grooves";
 import { emptyMutes, sanitizeStoredPage, sanitizeStoredSong } from "@/lib/patterns";
 import { TRACK_IDS, type MuteMap, type Page, type Song } from "@/lib/types";
 
@@ -44,6 +44,7 @@ export function Collection({ page, song, section, mutes, onLoad, onNewGroove, no
   const dialog = useRef<HTMLDialogElement>(null);
   const [entries, setEntries] = useState<Recording[]>([]);
   const [previousDraft, setPreviousDraft] = useState<PreviousLiveDraft | null>(null);
+  const [previousSong, setPreviousSong] = useState<PreviousSongDraft | null>(null);
   const [songs, setSongs] = useState(false);
   const [action, setAction] = useState<"browse" | "save" | "export">("browse");
   const [name, setName] = useState("");
@@ -82,7 +83,11 @@ export function Collection({ page, song, section, mutes, onLoad, onNewGroove, no
 
   function open(next: typeof action) {
     try {
-      if (next !== "export") { setEntries(readCollection()); setPreviousDraft(readPreviousLiveDraft(localStorage)); }
+      if (next !== "export") {
+        setEntries(readCollection());
+        setPreviousDraft(readPreviousLiveDraft(localStorage));
+        setPreviousSong(readPreviousSongDraft(localStorage));
+      }
     } catch {
       notify("Can’t read this browser’s collection. Check local storage.");
       return;
@@ -164,6 +169,16 @@ export function Collection({ page, song, section, mutes, onLoad, onNewGroove, no
                 <button onClick={() => {
                   if (!confirm("Restore the previous LIVE draft? The current pattern will be replaced.")) return;
                   onLoad({id: "previous-live-draft", ...previousDraft, song: null});
+                  dialog.current?.close();
+                }}>Restore draft</button>
+              </div>
+            )}
+            {action === "browse" && songs && previousSong && (
+              <div className="library-row">
+                <div><strong>{previousSong.song.title}</strong><small>Previous unsaved SONG draft · {previousSong.song.arrangement.length} bars</small></div>
+                <button onClick={() => {
+                  if (!confirm("Restore the previous SONG draft? The current song will be replaced.")) return;
+                  onLoad({id: "previous-song-draft", ...previousSong});
                   dialog.current?.close();
                 }}>Restore draft</button>
               </div>
