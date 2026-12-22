@@ -1,8 +1,8 @@
-# paper synth.
+# neon tibet
 
-*An instrument by Neon Tibet*
+*Paper drum machine*
 
-[Открыть Paper Synth](https://paper-synth.nicekestrel128.chatgpt.site/) · [Инструкция](https://paper-synth.nicekestrel128.chatgpt.site/ru/)
+[Открыть Neon Tibet](https://neon-tibet.nicekestrel128.chatgpt.site/) · [Инструкция](https://neon-tibet.nicekestrel128.chatgpt.site/ru/)
 
 Бумажная драм-машина: вы рисуете паттерн в клеточках тетради, подписываете сверху конфиг (`BPM`, `SWING`, `STEPS`, `PATCH`), а камера превращает страницу в звучащий бит. Всё работает в браузере — без бэкенда и плагинов.
 

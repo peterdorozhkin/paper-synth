@@ -579,9 +579,8 @@ export function Studio() {
   return (
     <div className="app">
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="paper synth. — back to top">
-          <Logo size={31} className="brand-logo" />
-          <span className="brand-name">paper synth.</span>
+        <a className="brand" href="#top" aria-label="neon tibet — back to top">
+          <Logo className="brand-name" />
         </a>
 
         <nav className="topbar-nav" aria-label="Main navigation">
@@ -600,12 +599,12 @@ export function Studio() {
       <main className="shell" id="top">
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-copy">
-            <h1 id="hero-title">paper <mark>synth.</mark></h1>
-            <p className="byline"><em>An instrument by Neon Tibet</em></p>
+            <h1 id="hero-title">paper <mark>synth</mark></h1>
+            <p className="byline"><em>Fill in squares on graph paper, scan the page, and hear your rhythm come to life as a loop.</em></p>
           </div>
           <Signal engineRef={engineRef} active={isPlaying} />
           <div className="hero-side">
-            <p>Draw a rhythm on paper. Scan it to hear the beat.</p>
+            <p>Edit your beat and export it as WAV or MIDI.</p>
             <div className="hero-actions">
               <button
                 type="button"
@@ -725,7 +724,7 @@ export function Studio() {
 
             <section className="flow-card card" aria-label="How it works">
               <div className="flow-head">
-                <h2 className="eyebrow">Free online drum machine</h2>
+                <h2 className="eyebrow">Free online beat generator</h2>
                 <span className="flow-hand" aria-hidden="true">
                   paper → scanner → beat
                 </span>
@@ -734,8 +733,8 @@ export function Studio() {
                 <li>
                   <b>01</b>
                   <div>
-                    <strong>Scan a hand-drawn beat</strong>
-                    <span>Fill in a grid on paper. Use Scan a page to take a photo or upload one. Check the tempo and steps before you play.</span>
+                    <strong>Generate a beat or scan a drawing</strong>
+                    <span>Press Random in Live for a drum pattern or in Song for a full arrangement. To play a hand-drawn beat, choose Scan a page.</span>
                   </div>
                 </li>
                 <li>
@@ -748,8 +747,8 @@ export function Studio() {
                 <li>
                   <b>03</b>
                   <div>
-                    <strong>Export WAV or MIDI</strong>
-                    <span>Download a stereo WAV loop with effects or a MIDI file with editable notes. In Song mode, export the full arrangement or one pattern.</span>
+                    <strong>Export your beat as MIDI or WAV</strong>
+                    <span>Open Export and choose MIDI to download editable drum notes (.mid) or WAV for stereo audio with effects. In Song, choose one pattern or the whole song.</span>
                   </div>
                 </li>
               </ol>
@@ -836,10 +835,9 @@ export function Studio() {
 
         <footer className="site-foot">
           <div className="foot-brand">
-            <Logo size={18} />
-            <span>paper synth.</span>
+            <Logo />
           </div>
-          <p>An instrument by Neon Tibet</p>
+          <p>Paper synth</p>
           <div className="foot-links">
             <a href={instagram} aria-label="Instagram @petya_dorozhkin" title="@petya_dorozhkin"
               target="_blank" rel="noopener noreferrer" className="instagram-link">
@@ -850,6 +848,7 @@ export function Studio() {
                 <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none" />
               </svg>
             </a>
+            <a href="/ru/" lang="ru" hrefLang="ru">Инструкция на русском</a>
             <a href="/template/" target="_blank" rel="noreferrer">
               Printable template
               <ArrowUpRight size={12} />

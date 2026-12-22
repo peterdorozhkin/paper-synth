@@ -231,14 +231,6 @@ a {
   flex: none;
 }
 
-.brand-logo {
-  color: var(--ink);
-}
-
-:root[data-theme="dark"] .brand-logo {
-  color: var(--accent);
-}
-
 .brand-name {
   font-weight: 800;
   font-size: 19px;
@@ -327,7 +319,7 @@ a {
   display: inline-block;
   position: relative;
   isolation: isolate;
-  padding: 0 .14em 0 .08em;
+  padding: 0 .28em 0 .08em;
   font: 700 1.09em/.94 var(--font-hand);
   letter-spacing: -.045em;
   background: transparent;
@@ -344,12 +336,14 @@ a {
   clip-path: polygon(0 1%, 100% 0, 99% 97%, 1% 100%);
 }
 
-.byline { margin: 20px 0 0 3px; color: var(--ink-2); font-size: 15px; }
+.hero-copy { width: min-content; }
+.byline { line-height: 1.45; text-wrap: pretty; margin: 20px 0 0 3px; color: var(--ink-2); font-size: 15px; }
 .signal {
   justify-self: center;
   width: min(100%, 310px);
   min-width: 0;
-  height: 108px;
+  height: 142.56px;
+  margin-top: -34.56px;
   color: var(--ink);
 }
 .hero-side p { margin: 0 0 15px; font-size: 14px; color: var(--ink-2); }
@@ -377,8 +371,8 @@ a {
 @media (max-width: 710px) {
   .hero { grid-template-columns: auto minmax(0, 1fr); gap: 20px 10px; }
   .hero-side { grid-column: 1 / -1; }
-  .signal { display: block; height: 54px; justify-self: end; width: min(100%, 112px); }
-  .hero h1 { font-size: clamp(43px, 13.7vw, 66px); }
+  .signal { display: block; height: 71.28px; margin-top: -17.28px; justify-self: end; width: min(100%, 112px); }
+  .hero h1 { font-size: clamp(36px, 12vw, 66px); }
   .byline { margin: 14px 0 0 2px; font-size: 13px; }
   .hero-side p { display: none; }
   .hero-actions button { padding: 0 15px; font-size: 13px; height: 40px; }

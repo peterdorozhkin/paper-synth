@@ -40,7 +40,7 @@ export async function downloadWav(page: Page, song: Song | null, mutes: MuteMap)
   }
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
-  link.download = (piece.title.trim() || "paper synth").replace(/[\\/:*?"<>|]/g, "-")
+  link.download = (piece.title.trim() || "neon tibet").replace(/[\\/:*?"<>|]/g, "-")
     + (song ? " - song.wav" : " - pattern.wav");
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);

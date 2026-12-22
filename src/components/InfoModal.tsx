@@ -38,8 +38,7 @@ export function InfoModal({ onClose }: InfoModalProps) {
       >
         <div className="info-head">
           <div className="info-brand">
-            <Logo size={22} />
-            <span>paper synth.</span>
+            <Logo />
             <em>/ guide</em>
           </div>
           <button

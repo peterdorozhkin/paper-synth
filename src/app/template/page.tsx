@@ -7,8 +7,8 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const metadata = pageMetadata(
   "/template/",
-  "Printable Drum Sequencer Grid — 8, 16 or 32 Steps | Paper Synth",
-  "Print a free A4 beat grid, fill in your kick, snare and hi-hat patterns, then scan the sheet with Paper Synth to play or export your beat.",
+  "Printable Drum Sequencer Grid — 8, 16 or 32 Steps | Neon Tibet",
+  "Print a free A4 beat grid, fill in your kick, snare and hi-hat patterns, then scan the sheet with Neon Tibet to play or export your beat.",
 );
 
 export default function TemplatePage() {
@@ -20,8 +20,7 @@ export default function TemplatePage() {
           Back to studio
         </Link>
         <div className="template-brand">
-          <Logo size={22} />
-          <span>paper synth.</span>
+          <Logo />
         </div>
         <div className="template-top-right">
           <span className="template-top-note">PAGE TEMPLATE · A4</span>

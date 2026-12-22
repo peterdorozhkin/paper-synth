@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const origin = "https://paper-synth.nicekestrel128.chatgpt.site";
+export const origin = "https://neon-tibet.nicekestrel128.chatgpt.site";
 export const instagram = "https://www.instagram.com/petya_dorozhkin/";
 
 export function pageMetadata(path: string, title: string, description: string): Metadata {
@@ -10,7 +10,7 @@ export function pageMetadata(path: string, title: string, description: string): 
     alternates: { canonical: path },
     openGraph: {
       type: "website",
-      siteName: "Paper Synth",
+      siteName: "Neon Tibet",
       locale: path === "/ru/" ? "ru_RU" : "en_US",
       url: path,
       title,

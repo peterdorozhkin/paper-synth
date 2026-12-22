@@ -54,7 +54,7 @@ export function downloadMidi(piece: Song | Page, mutes: MuteMap) {
   const url = URL.createObjectURL(new Blob([encodeMidi(piece, mutes)], { type: "audio/midi" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = (piece.title.trim() || "paper synth").replace(/[\\/:*?"<>|]/g, "-") + ("sections" in piece ? " - song.mid" : " - pattern.mid");
+  link.download = (piece.title.trim() || "neon tibet").replace(/[\\/:*?"<>|]/g, "-") + ("sections" in piece ? " - song.mid" : " - pattern.mid");
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }

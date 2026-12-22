@@ -198,7 +198,7 @@ const svg = `
       ${buildFills()}
       ${buildLabels()}
       <g font-family="Chalkboard SE, Marker Felt, cursive" font-size="30" fill="#7a7f89" opacity="0.75">
-        <text x="${GRID_X}" y="1105">paper synth · paper drum machine</text>
+        <text x="${GRID_X}" y="1105">neon tibet · paper drum machine</text>
       </g>
     </g>
     <!-- Soft page curvature shading -->
