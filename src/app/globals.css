@@ -4577,3 +4577,16 @@ body { background-image: none; }
 .app[data-knob-skin="silver"] .hero mark,
 .app[data-knob-skin="silver"] .hero-actions button:hover,
 .app[data-knob-skin="silver"] .play-btn .play-btn-icon { color: var(--on-accent); }
+
+/* A red hardware-style hit LED is the only chromatic accent in Default's grid. */
+.app[data-knob-skin="silver"] .step.is-active {
+  background: #c83d42; border-color: #c83d42;
+  box-shadow: inset 0 -2px 0 #0002;
+}
+.app[data-knob-skin="silver"] .step.is-active:hover { background: #de5558; }
+.app[data-knob-skin="silver"] .step.is-active::after { background: #150b0b; }
+:root[data-theme="dark"] .app[data-knob-skin="silver"] .step.is-active {
+  background: #d84b4e; border-color: #d84b4e;
+  box-shadow: inset 0 -2px 0 #0002, 0 0 7px #d84b4e36;
+}
+:root[data-theme="dark"] .app[data-knob-skin="silver"] .step.is-active:hover { background: #e85d60; }
