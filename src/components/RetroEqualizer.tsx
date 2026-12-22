@@ -19,7 +19,7 @@ function drawSpectrumSpace(ctx: CanvasRenderingContext2D, width: number, height:
   const project = (u: number, amplitude: number, depth: number): Point => {
     const perspective = 1 - .34 * depth;
     return [150 + (u - .5) * 260 * perspective + 6 * depth,
-      89 - 43 * depth - amplitude * 50 * perspective];
+      89 - 45 * depth - amplitude * 61 * perspective];
   };
   const line = (from: Point, to: Point, color: string, thickness = .6) => {
     ctx.beginPath(); ctx.moveTo(...from); ctx.lineTo(...to);
@@ -28,13 +28,13 @@ function drawSpectrumSpace(ctx: CanvasRenderingContext2D, width: number, height:
   for (let i = 0; i <= 6; i++) line(project(i / 6, 0, 0), project(i / 6, 0, 1), "#536c3e42", .5);
   for (let i = 0; i <= 6; i++) line(project(0, 0, i / 6), project(1, 0, i / 6), "#536c3e38", .5);
 
-  const contour = (samples: Float32Array, depth: number, opacity: number, width: number) => {
+  const contour = (samples: Float32Array, depth: number, opacity: number, width: number, color = "#9ace65") => {
     ctx.beginPath();
     for (let band = 0; band < bands; band++) {
       const point = project((band + .5) / bands, samples[band], depth);
       if (band === 0) ctx.moveTo(...point); else ctx.lineTo(...point);
     }
-    ctx.globalAlpha = opacity; ctx.lineWidth = width; ctx.strokeStyle = "#9ace65";
+    ctx.globalAlpha = opacity; ctx.lineWidth = width; ctx.strokeStyle = color;
     ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke(); ctx.globalAlpha = 1;
   };
   if (playing) {
@@ -43,20 +43,38 @@ function drawSpectrumSpace(ctx: CanvasRenderingContext2D, width: number, height:
       const row = history[i];
       if (!row.some(value => value > .02)) continue;
       const depth = (i + 1) / history.length;
-      contour(row, depth, .12 + .45 * (1 - depth), .6 + .4 * (1 - depth));
+      contour(row, depth, .18 + .52 * (1 - depth), .7 + .45 * (1 - depth));
     }
+    // Sparse perspective ties between successive spectra make depth readable
+    // without covering the instrument with a solid box or a blur filter.
+    for (let band = 1; band < bands; band += 4) {
+      let previous = project((band + .5) / bands, levels[band], 0);
+      for (let i = 0; i < history.length; i++) {
+        if (history[i][band] <= .02) break;
+        const next = project((band + .5) / bands, history[i][band], (i + 1) / history.length);
+        line(previous, next, "#82c84324", .55); previous = next;
+      }
+    }
+    // A very light green ribbon beneath the actual foreground audio spectrum.
+    ctx.beginPath(); ctx.moveTo(...project(.5 / bands, 0, 0));
+    for (let band = 0; band < bands; band++) ctx.lineTo(...project((band + .5) / bands, levels[band], 0));
+    ctx.lineTo(...project((bands - .5) / bands, 0, 0)); ctx.closePath();
+    const ribbon = ctx.createLinearGradient(0, 25, 0, 89);
+    ribbon.addColorStop(0, "#82c84324"); ribbon.addColorStop(1, "#82c84300");
+    ctx.fillStyle = ribbon; ctx.fill();
     for (let band = 0; band < bands; band++) {
       const u = (band + .5) / bands;
       if (levels[band] < .018) continue;
       const base = project(u, 0, 0), top = project(u, levels[band], 0);
-      line(base, top, "#82c84330", 4);
-      line(base, top, "#82c843d9", 1.7);
+      line(base, top, "#82c84335", 5);
+      line(base, top, "#82c843e6", 2.15);
       if (peaks[band] > levels[band] + .02) {
         const [px, py] = project(u, peaks[band], 0);
         line([px - 1.4, py], [px + 1.4, py], "#d0f0aa", 1.3);
       }
     }
-    contour(levels, 0, .88, 1.15);
+    contour(levels, 0, .14, 4.5, "#9ace65");
+    contour(levels, 0, .96, 1.45, "#c1eaa0");
   }
   ctx.restore();
 }
@@ -97,7 +115,7 @@ export function RetroEqualizer({ engineRef, active }: { engineRef: RefObject<Dru
         else if (hold[band] > 0) hold[band] -= dt;
         else peaks[band] = Math.max(levels[band], peaks[band] - dt * .63);
       }
-      if (playing && now - lastTrail > 85) {
+      if (playing && now - lastTrail > 70) {
         const row = history.pop()!;
         row.set(levels); history.unshift(row); lastTrail = now;
       }
