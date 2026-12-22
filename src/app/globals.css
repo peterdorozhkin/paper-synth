@@ -4338,3 +4338,16 @@ body { background-image: none; }
 .beat-guide p a { text-decoration: underline; text-underline-offset: 3px; }
 .beat-guide code { font: 14px var(--font-mono); background: var(--paper-3); padding: 2px 6px; white-space: nowrap; }
 .guide-start { display: inline-block; padding: 10px 20px; border-radius: 32px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+/* Avoid hydrating a full seed pattern only to replace it with a new groove.
+   Reserve the card's space without animating or rendering hundreds of buttons. */
+.seq-placeholder { min-height: 520px; }
+.seq-placeholder-label { margin: 6px 0 0; font-size: 24px; font-weight: 650; color: var(--ink); }
+.seq-placeholder-grid {
+  height: 360px;
+  margin: 22px 22px 20px;
+  border-radius: 10px;
+  background-image: repeating-linear-gradient(90deg, transparent 0, transparent calc(6.25% - 4px), var(--paper-2) calc(6.25% - 4px), var(--paper-2) 6.25%),
+    repeating-linear-gradient(0deg, rgba(var(--ink-rgb), .045) 0, rgba(var(--ink-rgb), .045) 34px, transparent 34px, transparent 44px);
+}
+.play-btn:disabled { cursor: progress; opacity: .8; }

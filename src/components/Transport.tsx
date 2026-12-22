@@ -17,6 +17,8 @@ import { LevelMeter } from "./LevelMeter";
 interface TransportProps {
   isPlaying: boolean;
   onTogglePlay: () => void;
+  audioLoading?: boolean;
+  onAudioIntent?: () => void;
   bpm: number;
   onBpmChange: (bpm: number) => void;
   swing: number;
@@ -88,6 +90,8 @@ function BpmInput({
 export function Transport({
   isPlaying,
   onTogglePlay,
+  audioLoading = false,
+  onAudioIntent,
   bpm,
   onBpmChange,
   swing,
@@ -109,7 +113,11 @@ export function Transport({
           type="button"
           className={`play-btn ${isPlaying ? "is-playing" : ""}`}
           onClick={onTogglePlay}
-          aria-label={isPlaying ? "Stop playback" : "Start playback"}
+          onPointerEnter={onAudioIntent}
+          onFocus={onAudioIntent}
+          disabled={audioLoading}
+          aria-busy={audioLoading}
+          aria-label={audioLoading ? "Starting playback" : isPlaying ? "Stop playback" : "Start playback"}
           aria-pressed={isPlaying}
         >
           <span className="play-btn-icon">
@@ -119,7 +127,7 @@ export function Transport({
               <Play size={15} fill="currentColor" strokeWidth={0} />
             )}
           </span>
-          <span className="play-btn-label">{isPlaying ? "STOP" : "PLAY"}</span>
+          <span className="play-btn-label">{audioLoading ? "WAIT" : isPlaying ? "STOP" : "PLAY"}</span>
           <kbd className="play-btn-kbd">space</kbd>
         </button>
         <LevelMeter engineRef={engineRef} active={isPlaying} />

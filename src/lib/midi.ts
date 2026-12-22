@@ -1,6 +1,6 @@
 import { TRACK_IDS, type MuteMap, type Page, type Song, type TrackId } from "./types";
 
-// General MIDI percussion, channel 10. Cabasa stands in for the texture voice.
+// General MIDI percussion, channel 10. Low floor tom stands in for TOM FX.
 const notes: Record<TrackId, number> = {
   kick: 36, snare: 38, clap: 39, hat: 42, open: 46, rim: 37, tom: 45, dust: 41,
 };

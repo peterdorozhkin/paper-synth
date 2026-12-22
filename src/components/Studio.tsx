@@ -8,11 +8,10 @@ import {
   CircleHelp,
   Printer,
 } from "lucide-react";
-import { DrumEngine, type EngineData, type EngineSongSection } from "@/lib/audio";
+import type { DrumEngine, EngineData, EngineSongSection } from "@/lib/audio";
 import { createStarterGroove, isUserDraft, preserveLiveDraft, preserveSongDraft } from "@/lib/grooves";
 import {
   applyScanToPage,
-  clonePattern,
   createSeedPage,
   createSeedSong,
   defaultTrackSettings,
@@ -71,6 +70,7 @@ export function Studio() {
   const [song, setSong] = useState<Song>(() => createSeedSong());
   const [hydrated, setHydrated] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [startingAudio, setStartingAudio] = useState(false);
   const [currentSection, setCurrentSection] = useState(0);
   const [selectedSection, setSelectedSection] = useState("1");
   const [selectedTrack, setSelectedTrack] = useState<TrackId>("kick");
@@ -80,6 +80,10 @@ export function Studio() {
   const [toast, setToast] = useState<string | null>(null);
 
   const engineRef = useRef<DrumEngine | null>(null);
+  const audioPromiseRef = useRef<Promise<DrumEngine> | null>(null);
+  const disposedRef = useRef(false);
+  const playRequestRef = useRef(0);
+  const playStartingRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -180,14 +184,37 @@ export function Studio() {
   const engineDataRef = useRef(engineData);
   engineDataRef.current = engineData;
 
-  useEffect(() => {
-    const engine = new DrumEngine(engineDataRef.current, (_step, section) => {
-      if (typeof section === "number") setCurrentSection(section);
+  // The synthesis and export code is not needed to display the first screen.
+  // Fetch it on musical interaction, rather than blocking hydration.
+  const getEngine = useCallback((): Promise<DrumEngine> => {
+    if (engineRef.current) return Promise.resolve(engineRef.current);
+    if (audioPromiseRef.current) return audioPromiseRef.current;
+    const pending = import("@/lib/audio").then(({ DrumEngine }) => {
+      if (disposedRef.current || audioPromiseRef.current !== pending) throw new Error("Studio closed");
+      const engine = new DrumEngine(engineDataRef.current, (_step, section) => {
+        if (typeof section === "number") setCurrentSection(section);
+      });
+      engineRef.current = engine;
+      return engine;
     });
-    engineRef.current = engine;
+    audioPromiseRef.current = pending;
+    void pending.catch(() => { if (audioPromiseRef.current === pending) audioPromiseRef.current = null; });
+    return pending;
+  }, []);
+  const warmAudio = useCallback(() => {
+    // Pointer/focus intent is a chance to fetch the engine before Play.
+    void import("@/lib/audio").catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    disposedRef.current = false;
     return () => {
-      engine.destroy();
+      disposedRef.current = true;
+      // This is a generation counter, not a DOM ref: invalidate pending Play on cleanup.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      playRequestRef.current++;
+      engineRef.current?.destroy();
       engineRef.current = null;
+      audioPromiseRef.current = null;
     };
   }, []);
 
@@ -201,23 +228,39 @@ export function Studio() {
     };
   }, []);
 
+  const stopAudio = useCallback(() => {
+    playRequestRef.current++;
+    playStartingRef.current = false;
+    engineRef.current?.stop();
+    setStartingAudio(false);
+    setIsPlaying(false);
+  }, []);
+
   const togglePlay = useCallback(async () => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    if (engine.isPlaying) {
-      engine.stop();
-      setIsPlaying(false);
-      return;
-    }
+    if (engineRef.current?.isPlaying) { stopAudio(); return; }
+    if (playStartingRef.current) return;
+    const request = ++playRequestRef.current;
+    playStartingRef.current = true;
+    setStartingAudio(true);
     try {
+      const engine = await getEngine();
+      if (request !== playRequestRef.current) return;
       engine.setData(engineDataRef.current);
       await engine.play();
+      if (request !== playRequestRef.current) { engine.stop(); return; }
       setIsPlaying(true);
     } catch {
-      setIsPlaying(false);
-      showToast("Couldn’t start audio. Check your device volume.");
+      if (request === playRequestRef.current) {
+        setIsPlaying(false);
+        showToast("Couldn’t start audio. Check your connection or device volume.");
+      }
+    } finally {
+      if (request === playRequestRef.current) {
+        playStartingRef.current = false;
+        setStartingAudio(false);
+      }
     }
-  }, [showToast]);
+  }, [getEngine, showToast, stopAudio]);
 
   // Space toggles playback unless a control or modal has focus.
   useEffect(() => {
@@ -265,7 +308,7 @@ export function Studio() {
           source: "manual",
           sections: previous.sections.map((section) => {
             if (section.letter !== selectedSection) return section;
-            const pattern = clonePattern(section.pattern);
+            const pattern = { ...section.pattern, [track]: [...section.pattern[track]] };
             pattern[track][step] = !pattern[track][step];
             return { ...section, pattern };
           }),
@@ -273,7 +316,7 @@ export function Studio() {
         return;
       }
       updatePage((previous) => {
-        const pattern = clonePattern(previous.pattern);
+        const pattern = { ...previous.pattern, [track]: [...previous.pattern[track]] };
         pattern[track][step] = !pattern[track][step];
         return { ...previous, pattern, source: "manual" };
       });
@@ -365,21 +408,20 @@ export function Studio() {
     setMutes((previous) => ({ ...previous, [track]: !previous[track] }));
   }, []);
 
+  const previewTrack = useCallback(async (track: TrackId) => {
+    try {
+      const engine = await getEngine();
+      engine.setData(engineDataRef.current);
+      await engine.preview(track);
+    } catch { showToast("Couldn’t preview this voice. Try again."); }
+  }, [getEngine, showToast]);
+
   const handleSelectTrack = useCallback((track: TrackId) => {
     setSelectedTrack(track);
-    const engine = engineRef.current;
-    if (engine) {
-      engine.setData(engineDataRef.current);
-      void engine.preview(track).catch(() => undefined);
-    }
-  }, []);
+    void previewTrack(track);
+  }, [previewTrack]);
 
-  const handleAudition = useCallback(() => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    engine.setData(engineDataRef.current);
-    void engine.preview(selectedTrack).catch(() => undefined);
-  }, [selectedTrack]);
+  const handleAudition = useCallback(() => { void previewTrack(selectedTrack); }, [previewTrack, selectedTrack]);
 
   const handleSettingChange = useCallback(
     (key: keyof TrackSettings, value: number) => {
@@ -484,14 +526,16 @@ export function Studio() {
   );
 
   const handleNewGroove = useCallback(() => {
-    if (isUserDraft(mode === "song" ? song : page) && !window.confirm("Replace the current draft with a new groove? Save a copy to Collection first if you want to keep it.")) return;
-    const fresh = createStarterGroove(mode === "song" ? song.title : page.title);
     try {
       if (mode === "live") preserveLiveDraft(window.localStorage, page, mutes);
       else preserveSongDraft(window.localStorage, page, song, mutes);
-    } catch { /* User confirmed replacement. */ }
-    engineRef.current?.stop();
-    setIsPlaying(false);
+    } catch {
+      // A new random groove is normally one click; only ask when we cannot
+      // retain the previous edited draft in browser storage.
+      if (!window.confirm("Can’t retain the current draft in Collection. Replace it anyway?")) return;
+    }
+    const fresh = createStarterGroove(mode === "song" ? song.title : page.title);
+    stopAudio();
     setCurrentSection(0);
     setMutes(emptyMutes());
     if (mode === "song") {
@@ -501,8 +545,8 @@ export function Studio() {
     } else {
       setPage(fresh.page);
     }
-    showToast(`New groove: ${fresh.page.title}`);
-  }, [mode, page, song, mutes, showToast]);
+    showToast(`Random ${mode === "song" ? "song" : "beat"}: ${fresh.page.title}`);
+  }, [mode, page, song, mutes, showToast, stopAudio]);
 
   const selectedSectionData =
     song.sections.find((section) => section.letter === selectedSection) ??
@@ -535,6 +579,9 @@ export function Studio() {
     };
   }, [mode, page, song, selectedSectionData]);
 
+  const sequencerPage = useMemo(() => ({
+    title: displayPage.title, kit: displayPage.kit, steps: displayPage.steps, pattern: displayPage.pattern,
+  }), [displayPage.title, displayPage.kit, displayPage.steps, displayPage.pattern]);
   const selectedSettings = settingsForTrack(page.trackSettings, selectedTrack);
   const kit = KITS[displayPage.kit];
 
@@ -565,7 +612,7 @@ export function Studio() {
             <h1 id="hero-title">paper <mark>synth.</mark></h1>
             <p className="byline"><em>An instrument by Neon Tibet</em></p>
           </div>
-          <Signal engineRef={engineRef} />
+          <Signal engineRef={engineRef} active={isPlaying} />
           <div className="hero-side">
             <p>Draw a rhythm on paper. Scan it to hear the beat.</p>
             <div className="hero-actions">
@@ -620,8 +667,7 @@ export function Studio() {
                 notify={showToast}
                 onNewGroove={handleNewGroove}
                 onLoad={entry => {
-                  engineRef.current?.stop();
-                  setIsPlaying(false);
+                  stopAudio();
                   setCurrentSection(0);
                   setMutes(entry.mutes);
                   if (entry.song) {
@@ -643,6 +689,8 @@ export function Studio() {
             <Transport
               isPlaying={isPlaying}
               onTogglePlay={() => void togglePlay()}
+              audioLoading={startingAudio}
+              onAudioIntent={warmAudio}
               bpm={displayPage.bpm}
               onBpmChange={handleBpmChange}
               swing={displayPage.swing}
@@ -666,8 +714,8 @@ export function Studio() {
               />
             ) : null}
 
-            <Sequencer
-              page={displayPage}
+            {hydrated ? <Sequencer
+              page={sequencerPage}
               isPlaying={isPlaying}
               engineRef={engineRef}
               selectedTrack={selectedTrack}
@@ -677,7 +725,12 @@ export function Studio() {
               onToggleMute={handleToggleMute}
               onTitleChange={handleTitleChange}
               patternLetter={mode === "song" ? selectedSection : null}
-            />
+            /> : (
+              <section className="seq-card card seq-placeholder" aria-label="Sequencer" aria-busy="true">
+                <div className="seq-top"><div className="seq-heading"><span className="eyebrow">PAGE 01 / PATTERN</span><p className="seq-placeholder-label">Preparing a fresh groove…</p></div></div>
+                <div className="seq-placeholder-grid" aria-hidden="true" />
+              </section>
+            )}
 
             <section className="flow-card card" aria-label="How it works">
               <div className="flow-head">

@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { Download, Library, Save, Shuffle, Trash2, X } from "lucide-react";
-import { downloadWav } from "@/lib/wav";
 import { downloadMidi } from "@/lib/midi";
 import { readPreviousLiveDraft, readPreviousSongDraft, type PreviousLiveDraft, type PreviousSongDraft } from "@/lib/grooves";
 import { emptyMutes, sanitizeStoredPage, sanitizeStoredSong } from "@/lib/patterns";
@@ -59,6 +58,7 @@ export function Collection({ page, song, section, mutes, onLoad, onNewGroove, no
     setError("");
     setRendering(true);
     try {
+      const { downloadWav } = await import("@/lib/wav");
       await downloadWav(source, arrangement, muted);
     } catch {
       const message = "WAV export failed. Try a shorter arrangement or another browser.";
@@ -128,7 +128,7 @@ export function Collection({ page, song, section, mutes, onLoad, onNewGroove, no
 
   return (
     <div className="library-tools">
-      <button onClick={onNewGroove} title="Generate a fresh electronic groove"><Shuffle size={15}/> New groove</button>
+      <button onClick={onNewGroove} title={song ? "Generate a random song" : "Generate a random beat"}><Shuffle size={15}/> Random</button>
       <button onClick={() => open("browse")}><Library size={15}/> Collection</button>
       <button onClick={() => open("save")}><Save size={15}/> Save</button>
       <button onClick={() => open("export")}><Download size={15}/> Export</button>

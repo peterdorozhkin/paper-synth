@@ -21,6 +21,8 @@ for (let i = 0; i < 500; i++) {
   prev = page.title;
   names.add(page.title);
   fingerprints.add(JSON.stringify(page.pattern));
+  assert.ok(page.pattern.dust.every(hit => !hit));
+  assert.ok(song.sections.every(section => section.pattern.dust.every(hit => !hit)));
   assert.ok(page.bpm >= 50 && page.bpm <= 180);
   assert.ok(page.swing >= 50 && page.swing <= 75);
   assert.ok([16,32].includes(page.steps));

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
 import type { DrumEngine } from "@/lib/audio";
 import {
   KITS,
@@ -12,7 +12,7 @@ import {
 } from "@/lib/types";
 
 interface SequencerProps {
-  page: Page;
+  page: Pick<Page, "title" | "kit" | "steps" | "pattern">;
   isPlaying: boolean;
   engineRef: RefObject<DrumEngine | null>;
   selectedTrack: TrackId;
@@ -25,7 +25,7 @@ interface SequencerProps {
   patternLetter?: string | null;
 }
 
-export function Sequencer({
+export const Sequencer = memo(function Sequencer({
   page,
   isPlaying,
   engineRef,
@@ -285,4 +285,4 @@ export function Sequencer({
       </div>
     </section>
   );
-}
+});

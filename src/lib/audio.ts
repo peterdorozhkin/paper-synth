@@ -323,9 +323,15 @@ export class DrumEngine {
   }
 
   setData(data: EngineData): void {
-    const kitChanged = data.kit !== this.data.kit;
+    const previous = this.data;
+    const kitChanged = data.kit !== previous.kit;
     this.data = data;
-    if (this.ctx) this.applyData(kitChanged);
+    // Pattern, mute and arrangement updates are read by the scheduler. They
+    // do not need to rewrite every AudioParam in the mixer on each pad click.
+    if (this.ctx && (kitChanged || data.trackSettings !== previous.trackSettings ||
+      data.drive !== previous.drive || data.space !== previous.space || data.bpm !== previous.bpm)) {
+      this.applyData(kitChanged);
+    }
   }
 
   async ensure(): Promise<AudioContext> {

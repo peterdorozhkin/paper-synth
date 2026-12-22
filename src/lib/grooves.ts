@@ -18,22 +18,22 @@ type Groove = {
 // hits, negative space, broken hats and occasional second-bar variations.
 const GROOVES: Groove[] = [
   { title: "Night Bus", kit: "dust", bpm: [122, 138], swing: [55, 62], steps: 16,
-    anchor: { kick: [0, 7, 10], snare: [4, 12], hat: [2, 6, 9, 14], rim: [3, 11], dust: [0] },
-    ghosts: { kick: [3, 14], snare: [15], clap: [4, 12], hat: [1, 5, 11, 13, 15], open: [6, 14], rim: [8, 15], dust: [10] }, drive: .18, space: .71 },
+    anchor: { kick: [0, 7, 10], snare: [4, 12], hat: [2, 6, 9, 14], rim: [3, 11] },
+    ghosts: { kick: [3, 14], snare: [15], clap: [4, 12], hat: [1, 5, 11, 13, 15], open: [6, 14], rim: [8, 15] }, drive: .18, space: .71 },
   { title: "Glass Circuit", kit: "glass", bpm: [108, 132], swing: [50, 56], steps: 32,
     anchor: { kick: [0, 5, 11], snare: [4, 12], hat: [0, 3, 6, 10, 13], rim: [2, 9, 15], tom: [7] },
-    ghosts: { kick: [3, 14], snare: [7, 15], clap: [12], hat: [1, 5, 8, 11, 15], open: [6, 14], rim: [5, 12], tom: [14], dust: [0, 8] }, drive: .29, space: .42 },
+    ghosts: { kick: [3, 14], snare: [7, 15], clap: [12], hat: [1, 5, 8, 11, 15], open: [6, 14], rim: [5, 12], tom: [14] }, drive: .29, space: .42 },
   { title: "Radio Ghost", kit: "rain", bpm: [74, 92], swing: [53, 61], steps: 16,
-    anchor: { kick: [0, 6, 11], snare: [8], hat: [2, 5, 10, 14], rim: [3, 13], dust: [0, 12] },
+    anchor: { kick: [0, 6, 11], snare: [8], hat: [2, 5, 10, 14], rim: [3, 13] },
     ghosts: { kick: [14], snare: [15], clap: [8], hat: [1, 7, 11, 15], rim: [7], tom: [5, 14], open: [6, 14] }, drive: .11, space: .75 },
   { title: "Paper Static", kit: "glass", bpm: [126, 158], swing: [50, 55], steps: 32,
     anchor: { kick: [0, 3, 8, 11], snare: [4, 10, 13], hat: [1, 4, 7, 9, 12, 14], rim: [6, 15], tom: [5] },
-    ghosts: { kick: [6, 15], snare: [2, 15], clap: [10], hat: [2, 3, 8, 11, 15], open: [3, 13], rim: [0, 9, 11], tom: [12], dust: [7, 15] }, drive: .32, space: .35 },
+    ghosts: { kick: [6, 15], snare: [2, 15], clap: [10], hat: [2, 3, 8, 11, 15], open: [3, 13], rim: [0, 9, 11], tom: [12] }, drive: .32, space: .35 },
   { title: "Soft Signal", kit: "rain", bpm: [96, 116], swing: [51, 58], steps: 16,
-    anchor: { kick: [0, 9], snare: [4, 12], hat: [3, 7, 11, 15], rim: [5, 14], dust: [0] },
-    ghosts: { kick: [6, 13], clap: [12], hat: [2, 6, 10, 14], open: [7], rim: [1, 10], tom: [8, 15], dust: [11] }, drive: .14, space: .66 },
+    anchor: { kick: [0, 9], snare: [4, 12], hat: [3, 7, 11, 15], rim: [5, 14] },
+    ghosts: { kick: [6, 13], clap: [12], hat: [2, 6, 10, 14], open: [7], rim: [1, 10], tom: [8, 15] }, drive: .14, space: .66 },
   { title: "Broken Lantern", kit: "dust", bpm: [82, 105], swing: [56, 65], steps: 32,
-    anchor: { kick: [0, 5, 10], snare: [4, 12], hat: [2, 4, 7, 10, 14], rim: [9], dust: [0, 13] },
+    anchor: { kick: [0, 5, 10], snare: [4, 12], hat: [2, 4, 7, 10, 14], rim: [9] },
     ghosts: { kick: [7, 15], snare: [3, 15], clap: [4, 12], hat: [1, 3, 8, 11, 13, 15], open: [6, 14], rim: [3, 11, 15], tom: [8] }, drive: .21, space: .61 },
 ];
 
@@ -44,6 +44,7 @@ function between([min, max]: Range, random: () => number) {
 function buildPattern(style: Groove, random: () => number): Pattern {
   const hits: StepMap = {};
   for (const track of TRACK_IDS) {
+    if (track === "dust") continue; // TOM FX is a manual accent voice only.
     hits[track] = [];
     for (let bar = 0; bar < style.steps / 16; bar++) {
       const shift = bar * 16;
@@ -58,7 +59,7 @@ function buildPattern(style: Groove, random: () => number): Pattern {
 function varyEnding(pattern: Pattern, style: Groove, random: () => number): Pattern {
   const varied = clonePattern(pattern);
   const start = style.steps - 16;
-  const choices: TrackId[] = ["hat", "rim", "tom", "dust", "open"];
+  const choices: TrackId[] = ["hat", "rim", "tom", "open"];
   const track = choices[Math.floor(random() * choices.length)];
   const step = start + [7, 11, 14, 15][Math.floor(random() * 4)];
   varied[track][step] = !varied[track][step];

@@ -3,7 +3,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { DrumEngine } from "@/lib/audio";
 
-export function Signal({ engineRef }: { engineRef: RefObject<DrumEngine | null> }) {
+export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine | null>; active: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -26,15 +26,15 @@ export function Signal({ engineRef }: { engineRef: RefObject<DrumEngine | null> 
     function draw(now: number) {
       if (!canvas || !ctx) return;
       // Keep beat transients crisp, but redraw the quiet spectrum less often.
-      if (last && now - last < (engineRef.current?.isPlaying ? 30 : 72)) {
+      if (active && last && now - last < 30) {
         frame = requestAnimationFrame(draw);
         return;
       }
       const elapsed = last ? Math.min(0.06, (now - last) / 1000) : 0;
       last = now;
-      const target = motion.matches ? 0 : engineRef.current?.getLevel() ?? 0;
+      const target = motion.matches || !active ? 0 : engineRef.current?.getLevel() ?? 0;
       level += (target - level) * (1 - Math.exp(-elapsed * (target > level ? 28 : 5)));
-      if (motion.matches) {
+      if (motion.matches || !active) {
         level = 0;
         peaks.fill(0);
         caps.fill(0);
@@ -84,7 +84,7 @@ export function Signal({ engineRef }: { engineRef: RefObject<DrumEngine | null> 
         }
       }
       ctx.restore();
-      if (!motion.matches && visible) frame = requestAnimationFrame(draw);
+      if (active && !motion.matches && visible) frame = requestAnimationFrame(draw);
     }
 
     function refresh() {
@@ -120,7 +120,7 @@ export function Signal({ engineRef }: { engineRef: RefObject<DrumEngine | null> 
       theme.disconnect();
       motion.removeEventListener("change", refresh);
     };
-  }, [engineRef]);
+  }, [engineRef, active]);
 
   return <canvas className="signal" ref={ref} aria-hidden="true" />;
 }
