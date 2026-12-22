@@ -9,6 +9,7 @@ import {
   Printer,
 } from "lucide-react";
 import { DrumEngine, type EngineData, type EngineSongSection } from "@/lib/audio";
+import { createStarterGroove, isUserDraft, preserveLiveDraft } from "@/lib/grooves";
 import {
   applyScanToPage,
   clonePattern,
@@ -70,7 +71,6 @@ export function Studio() {
   const [song, setSong] = useState<Song>(() => createSeedSong());
   const [hydrated, setHydrated] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentStep, setCurrentStep] = useState(-1);
   const [currentSection, setCurrentSection] = useState(0);
   const [selectedSection, setSelectedSection] = useState("1");
   const [selectedTrack, setSelectedTrack] = useState<TrackId>("kick");
@@ -88,49 +88,47 @@ export function Studio() {
     toastTimerRef.current = setTimeout(() => setToast(null), 3200);
   }, []);
 
-  // Restore the single notebook page from localStorage after hydration.
+  // New visits get a fresh, musical starter; previous drafts are preserved.
   useEffect(() => {
+    let restoredPage: Page | null = null;
+    let restoredSong: Song | null = null;
+    let retainPage = false;
+    const restoredMutes = emptyMutes();
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as {
-          page?: unknown;
-          mutes?: Record<string, unknown>;
-          mode?: unknown;
-          song?: unknown;
+          page?: unknown; mutes?: Record<string, unknown>; song?: unknown;
         };
-        const restored = sanitizeStoredPage(parsed?.page);
-        if (restored) setPage(restored);
-        const restoredSong = sanitizeStoredSong(parsed?.song);
-        if (restoredSong) {
-          setSong(restoredSong);
-          setSelectedSection(restoredSong.sections[0]?.letter ?? "1");
-        }
-        if (parsed?.mode === "song" && restoredSong) {
-          setMode("song");
-        }
+        restoredPage = sanitizeStoredPage(parsed?.page);
+        restoredSong = sanitizeStoredSong(parsed?.song);
         if (parsed?.mutes && typeof parsed.mutes === "object") {
-          setMutes((prev) => {
-            const next = { ...prev };
-            for (const id of TRACK_IDS) {
-              if (typeof parsed.mutes?.[id] === "boolean") {
-                next[id] = Boolean(parsed.mutes[id]);
-              }
-            }
-            return next;
-          });
+          for (const id of TRACK_IDS) restoredMutes[id] = parsed.mutes[id] === true;
         }
       }
     } catch {
-      // Corrupted storage should never break the studio.
+      // Corrupted or unavailable storage must not break the studio.
     }
+    const fresh = createStarterGroove(restoredPage?.title);
+    if (restoredPage && isUserDraft(restoredPage)) {
+      try { preserveLiveDraft(window.localStorage, restoredPage, restoredMutes); }
+      catch { retainPage = true; } // Never discard edits if storage is unavailable.
+    }
+    const nextPage = retainPage && restoredPage ? restoredPage : fresh.page;
+    if (retainPage) setMutes(restoredMutes);
+    const nextSong = isUserDraft(restoredSong) && restoredSong ? restoredSong : fresh.song;
+    setPage(nextPage);
+    setSong(nextSong);
+    setSelectedSection(nextSong.arrangement[0] ?? nextSong.sections[0]?.letter ?? "1");
+    // LIVE always opens first; the restored song is still available in SONG.
+    setMode("live");
     setHydrated(true);
   }, []);
 
   // Persist with a small debounce so dragging sliders stays cheap.
   useEffect(() => {
     if (!hydrated) return;
-    const timer = setTimeout(() => {
+    const persist = () => {
       try {
         window.localStorage.setItem(
           STORAGE_KEY,
@@ -139,8 +137,10 @@ export function Studio() {
       } catch {
         // Storage can be full or disabled; the app still works for this session.
       }
-    }, 180);
-    return () => clearTimeout(timer);
+    };
+    const timer = setTimeout(persist, 180);
+    window.addEventListener("pagehide", persist);
+    return () => { clearTimeout(timer); window.removeEventListener("pagehide", persist); };
   }, [page, mutes, mode, song, hydrated]);
 
   const songSequence = useMemo<EngineSongSection[] | null>(() => {
@@ -176,8 +176,7 @@ export function Studio() {
   engineDataRef.current = engineData;
 
   useEffect(() => {
-    const engine = new DrumEngine(engineDataRef.current, (step, section) => {
-      setCurrentStep(step);
+    const engine = new DrumEngine(engineDataRef.current, (_step, section) => {
       if (typeof section === "number") setCurrentSection(section);
     });
     engineRef.current = engine;
@@ -240,11 +239,17 @@ export function Studio() {
   }, [scanner.open, showInfo, togglePlay]);
 
   const updatePage = useCallback((updater: (previous: Page) => Page) => {
-    setPage((previous) => ({ ...updater(previous), updatedAt: Date.now() }));
+    setPage((previous) => {
+      const next = updater(previous);
+      return { ...next, source: next.source === "seed" ? "manual" : next.source, updatedAt: Date.now() };
+    });
   }, []);
 
   const updateSong = useCallback((updater: (previous: Song) => Song) => {
-    setSong((previous) => ({ ...updater(previous), updatedAt: Date.now() }));
+    setSong((previous) => {
+      const next = updater(previous);
+      return { ...next, source: next.source === "seed" ? "manual" : next.source, updatedAt: Date.now() };
+    });
   }, []);
 
   const handleToggleStep = useCallback(
@@ -473,6 +478,26 @@ export function Studio() {
     [updateSong],
   );
 
+  const handleNewGroove = useCallback(() => {
+    if (isUserDraft(mode === "song" ? song : page) && !window.confirm("Replace the current draft with a new groove? Save a copy to Collection first if you want to keep it.")) return;
+    const fresh = createStarterGroove(mode === "song" ? song.title : page.title);
+    if (mode === "live") {
+      try { preserveLiveDraft(window.localStorage, page, mutes); } catch { /* User confirmed replacement. */ }
+    }
+    engineRef.current?.stop();
+    setIsPlaying(false);
+    setCurrentSection(0);
+    setMutes(emptyMutes());
+    if (mode === "song") {
+      setSong(fresh.song);
+      setSelectedSection("1");
+      setPage(prev => ({ ...prev, drive: fresh.page.drive, space: fresh.page.space, trackSettings: fresh.page.trackSettings }));
+    } else {
+      setPage(fresh.page);
+    }
+    showToast(`New groove: ${fresh.page.title}`);
+  }, [mode, page, song, mutes, showToast]);
+
   const selectedSectionData =
     song.sections.find((section) => section.letter === selectedSection) ??
     song.sections[0] ??
@@ -587,21 +612,21 @@ export function Studio() {
                 section={selectedSection}
                 mutes={mutes}
                 notify={showToast}
+                onNewGroove={handleNewGroove}
                 onLoad={entry => {
                   engineRef.current?.stop();
                   setIsPlaying(false);
-                  setCurrentStep(-1);
                   setCurrentSection(0);
                   setMutes(entry.mutes);
                   if (entry.song) {
                     const restored = entry.song;
-                    setSong({ ...restored, id: crypto.randomUUID() });
+                    setSong({ ...restored, id: crypto.randomUUID(), source: "manual" });
                     setSelectedSection(restored.arrangement[0] ?? "1");
                     setMode("song");
                     const { drive, space, trackSettings } = entry.page;
                     setPage(prev => ({ ...prev, drive, space, trackSettings }));
                   } else {
-                    setPage(entry.page);
+                    setPage({ ...entry.page, source: "manual" });
                     setMode("live");
                   }
                   showToast(`Opened “${(entry.song ?? entry.page).title}”`);
@@ -637,8 +662,8 @@ export function Studio() {
 
             <Sequencer
               page={displayPage}
-              currentStep={currentStep}
               isPlaying={isPlaying}
+              engineRef={engineRef}
               selectedTrack={selectedTrack}
               mutes={mutes}
               onToggleStep={handleToggleStep}

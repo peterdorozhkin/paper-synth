@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, Library, Save, Trash2, X } from "lucide-react";
+import { Download, Library, Save, Shuffle, Trash2, X } from "lucide-react";
 import { downloadWav } from "@/lib/wav";
 import { downloadMidi } from "@/lib/midi";
+import { readPreviousLiveDraft, type PreviousLiveDraft } from "@/lib/grooves";
 import { emptyMutes, sanitizeStoredPage, sanitizeStoredSong } from "@/lib/patterns";
 import { TRACK_IDS, type MuteMap, type Page, type Song } from "@/lib/types";
 
@@ -35,12 +36,14 @@ interface Props {
   section: string;
   mutes: MuteMap;
   onLoad: (entry: Recording) => void;
+  onNewGroove: () => void;
   notify: (message: string) => void;
 }
 
-export function Collection({ page, song, section, mutes, onLoad, notify }: Props) {
+export function Collection({ page, song, section, mutes, onLoad, onNewGroove, notify }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [entries, setEntries] = useState<Recording[]>([]);
+  const [previousDraft, setPreviousDraft] = useState<PreviousLiveDraft | null>(null);
   const [songs, setSongs] = useState(false);
   const [action, setAction] = useState<"browse" | "save" | "export">("browse");
   const [name, setName] = useState("");
@@ -79,7 +82,7 @@ export function Collection({ page, song, section, mutes, onLoad, notify }: Props
 
   function open(next: typeof action) {
     try {
-      if (next !== "export") setEntries(readCollection());
+      if (next !== "export") { setEntries(readCollection()); setPreviousDraft(readPreviousLiveDraft(localStorage)); }
     } catch {
       notify("Can’t read this browser’s collection. Check local storage.");
       return;
@@ -120,6 +123,7 @@ export function Collection({ page, song, section, mutes, onLoad, notify }: Props
 
   return (
     <div className="library-tools">
+      <button onClick={onNewGroove} title="Generate a fresh electronic groove"><Shuffle size={15}/> New groove</button>
       <button onClick={() => open("browse")}><Library size={15}/> Collection</button>
       <button onClick={() => open("save")}><Save size={15}/> Save</button>
       <button onClick={() => open("export")}><Download size={15}/> Export</button>
@@ -154,6 +158,16 @@ export function Collection({ page, song, section, mutes, onLoad, notify }: Props
                 </button>
               ))}
             </div>}
+            {action === "browse" && !songs && previousDraft && (
+              <div className="library-row">
+                <div><strong>{previousDraft.page.title}</strong><small>Previous unsaved LIVE draft · {previousDraft.page.bpm} BPM</small></div>
+                <button onClick={() => {
+                  if (!confirm("Restore the previous LIVE draft? The current pattern will be replaced.")) return;
+                  onLoad({id: "previous-live-draft", ...previousDraft, song: null});
+                  dialog.current?.close();
+                }}>Restore draft</button>
+              </div>
+            )}
             {action === "save" ? (
               <form onSubmit={event => { event.preventDefault(); save(); }}>
                 <input aria-label="Name" value={name} onChange={event => setName(event.target.value)} maxLength={40} required />

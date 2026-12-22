@@ -931,39 +931,31 @@ a {
   color: var(--ink-2);
 }
 
-.step-head-num.is-playing {
-  color: var(--orange);
-}
-
-/* The playback cursor moves as one composited element. Pads retain their
-   normal on/off colours, including when a light or dark theme is selected. */
+/* A restrained DAW-style cursor. No flashing cells or heavy highlight. */
 .seq-playhead {
   position: absolute;
   top: 0;
   bottom: 7px;
-  left: 0;
+  left: -15px;
+  width: 16px;
   z-index: 2;
   pointer-events: none;
   opacity: 0;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--orange) 7%, transparent);
-  border-inline: 1px solid color-mix(in srgb, var(--orange) 42%, transparent);
+  border-right: 1.5px solid color-mix(in srgb, var(--orange) 84%, transparent);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--orange) 9%, transparent));
   will-change: transform;
 }
 .seq-playhead.is-visible { opacity: 1; }
-.seq-playhead.is-gliding { transition: transform 65ms ease-out; }
-.seq-playhead::before, .seq-playhead::after {
+.seq-playhead::before {
   content: "";
   position: absolute;
-  left: 50%;
-  width: 66%;
-  height: 2px;
+  top: 0;
+  right: -4px;
+  width: 7px;
+  height: 5px;
   background: var(--orange);
-  border-radius: 99px;
-  transform: translateX(-50%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
 }
-.seq-playhead::before { top: 0; }
-.seq-playhead::after { bottom: 0; }
 
 
 .track-row {
@@ -4271,6 +4263,7 @@ body { background-image: none; }
   align-items: center;
   gap: 7px;
 }
+.library-tools { flex-wrap: wrap; }
 .library-tools button {
   display: inline-flex;
   align-items: center;

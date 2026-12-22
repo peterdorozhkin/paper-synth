@@ -331,7 +331,12 @@ export function ScannerModal({
     setBusySource("demo");
     setFileError(null);
     try {
-      const img = await loadImageElement(withBasePath(songMode ? "/demo-song.png" : "/demo-page.png"));
+      const name = songMode ? "/demo-song" : "/demo-page";
+      // Static exports include a pixel-identical lossless WebP, much smaller
+      // on weak connections; PNG remains the printable/downloadable original.
+      const img = process.env.NODE_ENV === "production"
+        ? await loadImageElement(withBasePath(`${name}.webp`)).catch(() => loadImageElement(withBasePath(`${name}.png`)))
+        : await loadImageElement(withBasePath(`${name}.png`));
       const canvas = prepareCanvas(img, img.naturalWidth, img.naturalHeight, 1600);
       if (!mountedRef.current) return;
       stopStream();

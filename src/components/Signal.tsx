@@ -21,11 +21,12 @@ export function Signal({ engineRef }: { engineRef: RefObject<DrumEngine | null> 
     let level = 0;
     let ink = "";
     let accent = "";
+    let barCount = 0;
 
     function draw(now: number) {
       if (!canvas || !ctx) return;
       // Keep beat transients crisp, but redraw the quiet spectrum less often.
-      if (last && now - last < (engineRef.current?.isPlaying ? 15 : 48)) {
+      if (last && now - last < (engineRef.current?.isPlaying ? 30 : 72)) {
         frame = requestAnimationFrame(draw);
         return;
       }
@@ -44,8 +45,8 @@ export function Signal({ engineRef }: { engineRef: RefObject<DrumEngine | null> 
 
       const w = canvas.width;
       const h = canvas.height;
-      const compact = canvas.clientWidth < 120;
-      const count = Math.min(peaks.length, Math.max(9, Math.floor(canvas.clientWidth / (compact ? 4 : 5))));
+      const count = barCount;
+      if (!count) return;
       const pitch = w / count;
       const thickness = pitch * 0.49;
       const baseline = h * 0.83;
@@ -91,7 +92,9 @@ export function Signal({ engineRef }: { engineRef: RefObject<DrumEngine | null> 
       cancelAnimationFrame(frame);
       last = 0;
       if (!visible || !canvas.clientWidth) return;
-      const scale = Math.min(3, window.devicePixelRatio || 1);
+      const scale = Math.min(2, window.devicePixelRatio || 1);
+      const compact = canvas.clientWidth < 120;
+      barCount = Math.min(peaks.length, Math.max(9, Math.floor(canvas.clientWidth / (compact ? 4 : 5))));
       canvas.width = Math.round(canvas.clientWidth * scale);
       canvas.height = Math.round(canvas.clientHeight * scale);
       const style = getComputedStyle(canvas);

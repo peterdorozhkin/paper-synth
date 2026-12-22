@@ -50,6 +50,18 @@ if (process.env.PAPER_STATIC === "1") {
     "  Referrer-Policy: strict-origin-when-cross-origin",
     "  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()",
     cspLine,
+    // Hashed Next assets are immutable; recognition assets get a shorter cache
+    // so repeat scans on high-latency/VPN connections do not need revalidation.
+    "/_next/static/*",
+    "  Cache-Control: public, max-age=31536000, immutable",
+    "/vendor/*",
+    "  Cache-Control: public, max-age=86400, must-revalidate",
+    "/tessdata/*",
+    "  Cache-Control: public, max-age=86400, must-revalidate",
+    "/demo-page.webp",
+    "  Cache-Control: public, max-age=3600, must-revalidate",
+    "/demo-song.webp",
+    "  Cache-Control: public, max-age=3600, must-revalidate",
   ];
   await writeFile("out/_headers", lines.join("\n") + "\n", "utf8");
   console.log(`Generated security headers (${hashes.size} inline script hashes; CSP ${cspLine.length} characters)`);

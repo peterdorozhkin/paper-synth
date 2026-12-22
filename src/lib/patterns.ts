@@ -333,7 +333,8 @@ export function sanitizeStoredPage(value: unknown): Page | null {
     trackSettings: settings,
     drive: num(candidate.drive, base.drive, 0, 1),
     space: num(candidate.space, base.space, 0, 1),
-    source: candidate.source === "scan" ? "scan" : "seed",
+    source: candidate.source === "scan" || candidate.source === "manual" ? candidate.source : "seed",
+    createdAt: typeof candidate.createdAt === "number" ? candidate.createdAt : base.createdAt,
     updatedAt: typeof candidate.updatedAt === "number" ? candidate.updatedAt : base.updatedAt,
   };
 }
@@ -385,7 +386,7 @@ export function sanitizeStoredSong(value: unknown): Song | null {
     sections,
     arrangement:
       arrangement.length > 0 ? arrangement : sections.map((section) => section.letter),
-    source: candidate.source === "scan" ? "scan" : "seed",
+    source: candidate.source === "scan" || candidate.source === "manual" ? candidate.source : "seed",
     createdAt: typeof candidate.createdAt === "number" ? candidate.createdAt : base.createdAt,
     updatedAt: typeof candidate.updatedAt === "number" ? candidate.updatedAt : base.updatedAt,
   };

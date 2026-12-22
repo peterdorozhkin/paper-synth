@@ -71,7 +71,10 @@ export function loadOpenCV(): Promise<CvModule> {
     script.src = withBasePath("/vendor/opencv.js");
     script.async = true;
     script.onload = () => void finish();
-    script.onerror = () => reject(new Error("Could not load OpenCV.js"));
+    script.onerror = () => {
+      script.remove();
+      reject(new Error("Could not load OpenCV.js"));
+    };
     document.head.appendChild(script);
   });
 

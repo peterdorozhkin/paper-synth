@@ -25,7 +25,10 @@ export function LevelMeter({ engineRef, active, bars = 5 }: LevelMeterProps) {
     let raf = 0;
     let smooth = 0;
     const thresholds = [0.04, 0.1, 0.18, 0.3, 0.45, 0.62];
-    const tick = () => {
+    let last = 0;
+    const tick = (now: number) => {
+      if (last && now - last < 30) { raf = requestAnimationFrame(tick); return; }
+      last = now;
       const raw = engineRef.current?.getLevel() ?? 0;
       smooth = raw > smooth ? raw * 0.65 + smooth * 0.35 : smooth * 0.86 + raw * 0.14;
       barsRef.current.forEach((node, index) => {

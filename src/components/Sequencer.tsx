@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
+import type { DrumEngine } from "@/lib/audio";
 import {
   KITS,
   TRACKS,
@@ -12,8 +13,8 @@ import {
 
 interface SequencerProps {
   page: Page;
-  currentStep: number;
   isPlaying: boolean;
+  engineRef: RefObject<DrumEngine | null>;
   selectedTrack: TrackId;
   mutes: MuteMap;
   onToggleStep: (track: TrackId, step: number) => void;
@@ -26,8 +27,8 @@ interface SequencerProps {
 
 export function Sequencer({
   page,
-  currentStep,
   isPlaying,
+  engineRef,
   selectedTrack,
   mutes,
   onToggleStep,
@@ -39,7 +40,8 @@ export function Sequencer({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const innerRef = useRef<HTMLDivElement | null>(null);
   const playheadRef = useRef<HTMLDivElement | null>(null);
-  const lastStepRef = useRef(-1);
+  const stepLabelRef = useRef<HTMLSpanElement | null>(null);
+  const positionsRef = useRef<number[]>([]);
   const steps = page.steps;
   const groups = Math.max(1, Math.ceil(steps / 4));
   const compact = steps > 16;
@@ -49,58 +51,76 @@ export function Sequencer({
   );
   const kit = KITS[page.kit];
 
-  // One moving overlay, not eight blinking cell borders. Measure the actual
-  // header cell so the indicator stays aligned at every responsive grid width.
-  const positionPlayhead = useCallback((animate: boolean) => {
+  // Measure the real grid (including responsive group gaps) only on layout
+  // changes. The animation then updates one composited transform per frame.
+  const measureGrid = useCallback(() => {
     const inner = innerRef.current;
-    const playhead = playheadRef.current;
-    if (!inner || !playhead) return;
-    const target = inner.querySelector<HTMLElement>(".step-head-num.is-playing");
-    if (!target) {
-      playhead.classList.remove("is-visible");
-      lastStepRef.current = -1;
-      return;
-    }
-    const step = Number(target.dataset.step);
-    const bounds = target.getBoundingClientRect();
-    const parent = inner.getBoundingClientRect();
-    const glide = animate && lastStepRef.current >= 0 && step === lastStepRef.current + 1;
-    playhead.classList.toggle("is-gliding", glide);
-    playhead.style.width = `${bounds.width}px`;
-    playhead.style.transform = `translate3d(${bounds.left - parent.left}px, 0, 0)`;
-    playhead.classList.add("is-visible");
-    lastStepRef.current = step;
+    if (!inner) return;
+    const cells = Array.from(inner.querySelectorAll<HTMLElement>(".step-head-num[data-step]"));
+    if (!cells.length) { positionsRef.current = []; return; }
+    const origin = inner.getBoundingClientRect().left;
+    const bounds = cells.map(cell => cell.getBoundingClientRect());
+    positionsRef.current = [...bounds.map(rect => rect.left - origin), bounds[bounds.length - 1].right - origin];
   }, []);
-
-  useLayoutEffect(() => { positionPlayhead(true); }, [currentStep, isPlaying, steps, positionPlayhead]);
+  useLayoutEffect(measureGrid, [steps, measureGrid]);
   useEffect(() => {
     const inner = innerRef.current;
     if (!inner) return;
-    const observer = new ResizeObserver(() => positionPlayhead(false));
+    const observer = new ResizeObserver(measureGrid);
     observer.observe(inner);
     return () => observer.disconnect();
-  }, [positionPlayhead]);
+  }, [measureGrid]);
 
-  // Scroll only when the four-step group changes, not on every beat.
-  const playingGroup = isPlaying && currentStep >= 0 ? Math.floor(currentStep / 4) : -1;
+  // Keep the 8 × N pad tree out of the animation loop. The audio clock
+  // drives one transform per frame and one text update per sixteenth note.
   useEffect(() => {
-    if (playingGroup < 0) return;
-    const container = scrollRef.current;
-    if (!container || container.scrollWidth <= container.clientWidth + 4) return;
-    const head = container.querySelector<HTMLElement>(`[data-group="${playingGroup}"]`);
-    if (!head) return;
-    const labelWidth = 128;
-    const left = head.offsetLeft;
-    const right = left + head.offsetWidth;
-    const viewLeft = container.scrollLeft + labelWidth;
-    const viewRight = container.scrollLeft + container.clientWidth;
-    if (left < viewLeft || right > viewRight) {
-      container.scrollTo({
-        left: Math.max(0, left - labelWidth - 18),
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-      });
-    }
-  }, [playingGroup, steps]);
+    const playhead = playheadRef.current;
+    if (!playhead) return;
+    if (!isPlaying) { playhead.classList.remove("is-visible"); return; }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+    let lastStep = -1;
+    let lastGroup = -1;
+    let lastX = -1;
+    let visible = false;
+    const draw = () => {
+      const cursor = engineRef.current?.getPlaybackCursor();
+      const positions = positionsRef.current;
+      if (cursor && cursor.step >= 0 && cursor.step + 1 < positions.length) {
+        const start = positions[cursor.step];
+        const end = positions[cursor.step + 1];
+        const x = start + (end - start) * (reduced.matches ? 0 : cursor.progress);
+        if (x !== lastX) {
+          playhead.style.transform = `translate3d(${x}px, 0, 0)`;
+          lastX = x;
+        }
+        if (!visible) { playhead.classList.add("is-visible"); visible = true; }
+        if (lastStep !== cursor.step) {
+          lastStep = cursor.step;
+          if (stepLabelRef.current) stepLabelRef.current.textContent = `STEP ${pad2(cursor.step + 1)} / ${pad2(positions.length - 1)}`;
+        }
+        const group = Math.floor(cursor.step / 4);
+        if (group !== lastGroup) {
+          lastGroup = group;
+          const container = scrollRef.current;
+          if (container && container.scrollWidth > container.clientWidth + 4) {
+            const groupLeft = positions[group * 4];
+            const groupRight = positions[Math.min(group * 4 + 4, positions.length - 1)];
+            const viewLeft = container.scrollLeft + 128;
+            const viewRight = container.scrollLeft + container.clientWidth;
+            if (groupLeft < viewLeft || groupRight > viewRight) {
+              container.scrollTo({ left: Math.max(0, groupLeft - 146), behavior: group === 0 || reduced.matches ? "instant" : "smooth" });
+            }
+          }
+        }
+      } else if (visible) {
+        playhead.classList.remove("is-visible"); visible = false;
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => { cancelAnimationFrame(frame); playhead.classList.remove("is-visible"); };
+  }, [isPlaying, engineRef]);
 
   const innerStyle = {
     "--groups": groups,
@@ -146,7 +166,7 @@ export function Sequencer({
           </span>
           <span className={`seq-status ${isPlaying ? "is-playing" : ""}`}>
             <span className="status-dot" aria-hidden="true" />
-            {isPlaying ? `STEP ${pad2(currentStep + 1)} / ${pad2(steps)}` : "READY"}
+            <span ref={stepLabelRef}>{isPlaying ? `STEP 01 / ${pad2(steps)}` : "READY"}</span>
           </span>
         </div>
       </div>
@@ -172,14 +192,11 @@ export function Sequencer({
                   {Array.from({ length: 4 }).map((_, offset) => {
                     const step = group * 4 + offset;
                     if (step >= steps) return <span key={step} />;
-                    const isPlayingStep = isPlaying && currentStep === step;
                     return (
                       <span
                         key={step}
                         data-step={step}
-                        className={`step-head-num ${isPlayingStep ? "is-playing" : ""} ${
-                          offset === 0 ? "is-beat" : ""
-                        }`}
+                        className={`step-head-num ${offset === 0 ? "is-beat" : ""}`}
                       >
                         {compact && offset > 0 ? "·" : pad2(step + 1)}
                       </span>
