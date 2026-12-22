@@ -194,6 +194,7 @@ export function ScannerModal({
   const mountedRef = useRef(true);
   const busyRef = useRef(false);
   const touchedRef = useRef<Set<ConfigKey>>(new Set());
+  const detectedStepsRef = useRef<number | null>(null);
 
   const cameraRunRef = useRef(0);
   const detectIdRef = useRef(0);
@@ -297,6 +298,7 @@ export function ScannerModal({
     };
     sourceRef.current = nextSource;
     touchedRef.current = new Set();
+    detectedStepsRef.current = null;
     detectAutoRef.current = false;
     ocrAutoRef.current = false;
     detectIdRef.current += 1;
@@ -431,7 +433,16 @@ export function ScannerModal({
     const src = sourceRef.current;
     if (!cv || !src || !mountedRef.current) return;
 
-    if (overwrite) touchedRef.current = new Set();
+    if (overwrite) {
+      touchedRef.current = new Set();
+      try {
+        const widths = quadsRef.current.map(q => drawnSteps(cv, src.canvas, q))
+          .filter((n): n is number => n !== null).sort((a, b) => a - b);
+        if (widths.length) detectedStepsRef.current = widths[Math.floor(widths.length / 2)];
+      } catch {
+        // Keep the previous grid estimate if the corner adjustment is invalid.
+      }
+    }
     const requestId = (ocrIdRef.current += 1);
     setOcrState("running");
     setOcrError(null);
@@ -440,7 +451,7 @@ export function ScannerModal({
 
     try {
       if (quadsRef.current.length > 1) {
-        const result = await recognizeSongFromPage(src.canvas, quadsRef.current[0]);
+        const result = await recognizeSongFromPage(src.canvas, quadsRef.current[0], false, quadsRef.current);
         if (!mountedRef.current || requestId !== ocrIdRef.current) return;
         setSongOcrInfo(result);
         setOcrState("done");
@@ -448,13 +459,11 @@ export function ScannerModal({
         setConfig((prev) => ({
           bpm: touched.has("bpm") ? prev.bpm : (result.fields.bpm ?? prev.bpm),
           swing: touched.has("swing") ? prev.swing : (result.fields.swing ?? prev.swing),
-          steps: touched.has("steps") ? prev.steps : (result.fields.steps ?? prev.steps),
+          steps: touched.has("steps") ? prev.steps : (result.fields.steps ?? detectedStepsRef.current ?? prev.steps),
           kit: touched.has("kit") ? prev.kit : (result.fields.kit ?? prev.kit),
         }));
         if (result.title) setSongTitle(result.title);
-        const available = quadsRef.current.map((_, index) => letterForIndex(index));
-        const letters = result.arrangement.filter((letter) => available.includes(letter));
-        if (letters.length > 0) setArrangementDraft(letters.join(" "));
+        if (result.arrangement.length > 0) setArrangementDraft(result.arrangement.join(" "));
         return;
       }
 
@@ -467,7 +476,7 @@ export function ScannerModal({
       setConfig((prev) => ({
         bpm: touched.has("bpm") ? prev.bpm : (result.fields.bpm ?? prev.bpm),
         swing: touched.has("swing") ? prev.swing : (result.fields.swing ?? prev.swing),
-        steps: touched.has("steps") ? prev.steps : (result.fields.steps ?? prev.steps),
+        steps: touched.has("steps") ? prev.steps : (result.fields.steps ?? detectedStepsRef.current ?? prev.steps),
         kit: touched.has("kit") ? prev.kit : (result.fields.kit ?? prev.kit),
       }));
     } catch {
@@ -536,6 +545,7 @@ export function ScannerModal({
           .filter((n): n is number => n !== null).sort((a,b) => a-b);
         if (widths.length && !touchedRef.current.has("steps")) {
           const steps = widths[Math.floor(widths.length / 2)];
+          detectedStepsRef.current = steps;
           setConfig(prev => ({ ...prev, steps }));
         }
       } catch {
@@ -689,7 +699,6 @@ export function ScannerModal({
     isSongScan &&
     patterns.length === quads.length &&
     patterns.every((item) => item && item[0]?.length === config.steps);
-  const canApply = isSongScan ? songPatternsReady : Boolean(patternForDisplay);
   const arrangementLetters = parseArrangement(arrangementDraft, sectionLetters);
   const arrangementInvalid = Array.from(
     new Set(
@@ -698,6 +707,7 @@ export function ScannerModal({
       ),
     ),
   );
+  const canApply = isSongScan ? songPatternsReady && arrangementInvalid.length === 0 : Boolean(patternForDisplay);
   const otherQuads = isSongScan
     ? quads
         .map((item, index) => ({ quad: item, label: letterForIndex(index), index }))
@@ -706,7 +716,7 @@ export function ScannerModal({
 
   const handleApply = () => {
     if (isSongScan) {
-      if (!songPatternsReady) return;
+      if (!songPatternsReady || arrangementInvalid.length > 0) return;
       const sections: SongSection[] = sectionLetters.map((letter, index) => ({
         letter,
         pattern: patternFromMatrix(patterns[index] as boolean[][], config.steps),
@@ -1094,7 +1104,7 @@ export function ScannerModal({
                     onChange={(value) => updateConfig({ swing: value }, ["swing"])}
                   />
                   <label className="scan-field">
-                    <span>STEPS</span>
+                    <span title="Detected from the grid unless STEPS is written on the sheet">STEPS</span>
                     <div className="scan-select">
                       <select
                         value={config.steps}

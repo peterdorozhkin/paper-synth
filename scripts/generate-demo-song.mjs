@@ -197,10 +197,10 @@ const svg = `
     <line x1="360" y1="40" x2="360" y2="1118" stroke="#e39a8f" stroke-width="1.3" opacity="0.5"/>
     <g filter="url(#inkBleed)">
       <text x="${GRID_X}" y="106" font-family="Chalkboard SE, Marker Felt, Bradley Hand, cursive" font-size="56" font-weight="700" fill="${INK}">TITLE: TEST</text>
-      <text x="${GRID_X}" y="164" font-family="Chalkboard SE, Marker Felt, Bradley Hand, cursive" font-size="34" fill="${INK}">BPM: 110  SWING: 58  STEPS: 16  PATCH: B</text>
+      <text x="${GRID_X}" y="164" font-family="Chalkboard SE, Marker Felt, Bradley Hand, cursive" font-size="34" fill="${INK}">BPM: 110  SWING: 58  PATCH: B</text>
       ${gridLayers}
       ${gridText}
-      <text x="${GRID_X}" y="1092" font-family="Chalkboard SE, Marker Felt, Bradley Hand, cursive" font-size="42" font-weight="700" fill="${INK}">SONG: 1111231</text>
+      <text x="${GRID_X}" y="1092" font-family="Chalkboard SE, Marker Felt, Bradley Hand, cursive" font-size="42" font-weight="700" fill="${INK}">SONG: 122221123</text>
     </g>
     <rect x="312" y="26" width="1070" height="1098" rx="5" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="2"/>
     <rect x="312" y="26" width="22" height="1098" fill="#000" opacity="0.035"/>

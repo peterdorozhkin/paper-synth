@@ -31,6 +31,7 @@ const DIGIT_FIXES: Record<string, string> = {
   D: "0",
   I: "1",
   l: "1",
+  L: "1",
   "|": "1",
   "!": "1",
   Z: "2",
@@ -91,9 +92,9 @@ export function parseConfigText(engineText: string, allowFallback = true): OcrPa
 
   const fields: Partial<ScanConfig> = {};
 
-  const bpmRaw = matchField(haystack, /(?:BPM|BPN|8PM|ВРИ|ТЕМП|TEMPO)\s*[.:\-=]*\s*([0-9OoQDIl|!ZzSsGbT]{2,3})/);
-  const swingRaw = matchField(haystack, /(?:SWING|SWNG|SWINC|СВИНГ|5WING)\s*[.:\-=]*\s*([0-9OoQDIl|!ZzSsGbT]{1,3})/);
-  const stepsRaw = matchField(haystack, /(?:STEPS|STEP|STPS|STFPS|5TEPS|ШАГИ)\s*[.:\-=]*\s*([0-9OoQDIl|!ZzSsGbT]{1,2})/);
+  const bpmRaw = matchField(upper, /\b(?:[B8]\s*P\s*[MN]|ВРИ|ТЕМП|TEMPO)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT](?:\s*[0-9OQDIL|!ZSGBT]){1,2})(?!\s*[0-9])(?![A-ZА-Я])/);
+  const swingRaw = matchField(haystack, /(?:SWING|SWNG|SWINC|СВИНГ|5WING)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT]{1,3})/);
+  const stepsRaw = matchField(upper, /\b(?:STEPS|STEP|STPS|STFPS|5TEPS|ШАГИ)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT](?:\s*[0-9OQDIL|!ZSGBT])?)(?!\s*[0-9])(?![A-ZА-Я])/);
   const patchRaw = matchField(haystack, /(?:PATCH|PACH|PATCN|ПАТЧ)\s*[.:\-=]*\s*([ABC])/);
 
   if (bpmRaw) {
@@ -104,7 +105,7 @@ export function parseConfigText(engineText: string, allowFallback = true): OcrPa
     const swing = cleanNumeric(swingRaw);
     if (swing !== null && swing >= SWING_MIN && swing <= SWING_MAX) fields.swing = swing;
   }
-  if (stepsRaw) {
+  if (stepsRaw && /[0-9]/.test(stepsRaw)) {
     const steps = cleanNumeric(stepsRaw);
     if (isValidSteps(steps)) fields.steps = steps;
   }
@@ -123,7 +124,7 @@ export function parseConfigText(engineText: string, allowFallback = true): OcrPa
   if (ordered) {
     if (fields.bpm === undefined) fields.bpm = ordered.bpm;
     if (fields.swing === undefined) fields.swing = ordered.swing;
-    if (fields.steps === undefined) fields.steps = ordered.steps;
+    // STEPS is optional. Only an explicit label may override the detected grid width.
   }
 
   let patchLetter: string | null = patchRaw ? patchRaw.toUpperCase() : null;
@@ -363,25 +364,16 @@ export interface SongOcrResult extends SongParse {
 }
 
 export function parseSongText(engineText: string): SongParse {
-  const order = /\b[S5][O0]N[G6E]\s*[:.=\-]?\s*([1-9Il|!Z]+(?:[ ,.-]+[1-9Il|!Z]+)*)\b/i;
-  const lines = engineText.split(/\r?\n/);
-  const title = lines.map(line => line.match(/\b(?:T[I1]TLE|NAME|TRACK)\s*[:.=\-]?\s*(.+)/i)?.[1])
-    .find(Boolean)?.replace(/[^a-zа-яё0-9]+$/i, "").trim().slice(0, 34) || null;
-  const digits = lines.map(line => line.match(order)?.[1]).find(Boolean) ?? "";
-  const arrangement = digits.replace(/[Il|!]/gi, "1").replace(/Z/gi, "2")
-    .replace(/[^1-9]/g, "").slice(0, 64).split("");
-  const config = lines.filter(line => !/\b(?:T[I1]TLE|NAME|TRACK)\b/i.test(line))
-    .map(line => line.replace(order, "")).join("\n");
+  // Keep the labels and their values together even if OCR inserts a line break.
+  const order = /\b[S5]\s*[O0]\s*[NMW]\s*[G6E]\s*[:.=\-]?\s*((?:[0-9Il|!Z]+)(?:[ \t,.-]+[0-9Il|!Z]+)*)(?![a-z0-9])/gi;
+  const titles = /\b(?:T[I1]TLE|NAME|TRACK)\s*[:.=\-]?\s*([^\r\n]*?)(?=\s+\b(?:[B8]\s*P\s*[MN]|TEMPO|SWING|STEPS|PATCH|[S5]\s*[O0]\s*[NMW]\s*[G6E])\s*[:.=\-]?|\r?\n|$)/gi;
+  const title = Array.from(engineText.matchAll(titles), m => m[1].trim().replace(/[^a-zа-яё0-9]+$/i, "").slice(0, 34)).find(Boolean) || null;
+  const arrangements = Array.from(engineText.matchAll(order), m => m[1]
+    .replace(/[Il|!]/gi, "1").replace(/Z/gi, "2")
+    .replace(/[^0-9]/g, "").slice(0, 64).split(""));
+  const arrangement = arrangements.sort((a, b) => b.length - a.length)[0] ?? [];
+  const config = engineText.replace(order, " ").replace(titles, " ");
   return { ...parseConfigText(config, false), title, arrangement };
-}
-
-function scoreSongParse(parsed: SongParse, confidence: number): number {
-  return (
-    countParsedFields(parsed.fields) * 100 +
-    (parsed.arrangement.length > 0 ? 80 + Math.min(30, parsed.arrangement.length) : 0) +
-    (parsed.title ? 25 : 0) +
-    confidence * 0.1
-  );
 }
 
 // Subtract a blurred copy to remove lighting gradients and faint paper lines.
@@ -420,97 +412,90 @@ export async function recognizeSongFromPage(
   canvas: HTMLCanvasElement,
   grid?: import("./geometry").Quad,
   configOnly = false,
+  grids: import("./geometry").Quad[] = grid ? [grid] : [],
 ): Promise<SongOcrResult> {
   const worker = await getOcrWorker();
-  const attempts: Array<{ canvas: HTMLCanvasElement; psm: string }> = [
-    { canvas, psm: "6" },
-    { canvas, psm: "11" },
-  ];
-
-  let best: SongOcrResult = {
-    fields: {},
-    numbers: [],
-    patchLetter: null,
-    raw: "",
-    title: null,
-    arrangement: [],
-    confidence: 0,
-    engineText: "",
+  const best: SongOcrResult = {
+    fields: {}, numbers: [], patchLetter: null, raw: "", title: null,
+    arrangement: [], confidence: 0, engineText: "",
   };
-  let bestScore = -1;
-
-  const runAttempt = async (input: HTMLCanvasElement, psm: string) => {
+  const quality: Partial<Record<keyof ScanConfig | "title" | "arrangement", number>> = {};
+  const runAttempt = async (input: HTMLCanvasElement, psm: string, regionBonus = 0) => {
     try {
-      await worker.setParameters({
-        tessedit_pageseg_mode: psm,
-        preserve_interword_spaces: "1",
-      });
+      await worker.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: "1" });
       const { data } = await worker.recognize(input);
       const text = data.text ?? "";
-
       const parsed = parseSongText(text);
       const confidence = Number(data.confidence ?? 0);
-      const score = scoreSongParse(parsed, confidence);
-      const prefer = score > bestScore;
-      best = {
-        ...(prefer ? { ...parsed, confidence, engineText: text } : best),
-        fields: prefer ? { ...best.fields, ...parsed.fields } : { ...parsed.fields, ...best.fields },
-        title: (prefer && parsed.title) || best.title || parsed.title,
-        arrangement: best.arrangement.length ? best.arrangement : parsed.arrangement,
-      };
-      bestScore = Math.max(score, bestScore);
+      const score = confidence + regionBonus;
+      for (const key of ["bpm", "swing", "steps", "kit"] as const) {
+        const value = parsed.fields[key];
+        if (value !== undefined && score > (quality[key] ?? -1)) {
+          Object.assign(best.fields, { [key]: value });
+          quality[key] = score;
+        }
+      }
+      if (parsed.title && score > (quality.title ?? -1)) {
+        best.title = parsed.title;
+        quality.title = score;
+      }
+      if (parsed.arrangement.length) {
+        // A longer, credible read can recover repeated bars omitted by an earlier pass.
+        const valid = parsed.arrangement.every(d => Number(d) >= 1 && (!grids.length || Number(d) <= grids.length));
+        const orderScore = score + Math.min(parsed.arrangement.length, 32) * 2 + (valid ? 20 : 0);
+        if (orderScore > (quality.arrangement ?? -1)) {
+          best.arrangement = parsed.arrangement;
+          quality.arrangement = orderScore;
+        }
+      }
+      if (confidence > best.confidence) best.confidence = confidence;
+      if (text.trim()) best.engineText += `${text}\n`;
     } catch {
-      // Try the next pass; OCR failure should never block the scanner.
+      // A failed pass must not block editing the scanned grid.
     }
   };
 
-  if (grid) {
-    const page = inkPage(canvas);
-    const top = Math.min(grid[0].y, grid[1].y);
-    const right = Math.max(grid[1].x, grid[2].x) + 24;
-    if (top > 50) {
-      // Narrow digits and widely spaced capitals benefit from different aspect ratios.
-      await runAttempt(crop(page, 0, 0, page.width, top - 8, 0.45, 0.85), "6");
-      if (!best.title || !best.fields.bpm) {
-        await runAttempt(crop(page, 0, 0, page.width, top - 8, 0.45, 1.5), "6");
+  const complete = () => best.fields.bpm !== undefined && (configOnly || best.arrangement.length > 0);
+  if (grids.length) {
+    const points = grids.flat();
+    const top = Math.max(0, Math.min(...points.map(p => p.y)) - 4);
+    const bottom = Math.min(canvas.height, Math.max(...points.map(p => p.y)) + 4);
+    const left = Math.max(0, Math.min(...points.map(p => p.x)) - 4);
+    const right = Math.min(canvas.width, Math.max(...points.map(p => p.x)) + 4);
+    const regions = [
+      [0, 0, canvas.width, top],
+      [0, bottom, canvas.width, canvas.height - bottom],
+      [right, top, canvas.width - right, bottom - top],
+      [0, top, left, bottom - top],
+    ].filter(([, , w, h]) => w > 35 && h > 35);
+    // Use full-resolution text outside the detected grids before trying the noisy page.
+    // Limit each OCR image to ~1600 pixels on its longest edge.
+    const strips = regions.map(([x, y, w, h]) => crop(canvas, x, y, w, h, Math.min(1.5, 1600 / Math.max(w, h))));
+    for (const strip of strips) {
+      await runAttempt(strip, "6", 18);
+      if (configOnly && countParsedFields(best.fields) === 4) return best;
+      if (!configOnly && best.title && complete() && countParsedFields(best.fields) === 4) break;
+    }
+    if (!complete() || (!configOnly && !best.title)) {
+      for (const strip of strips) {
+        await runAttempt(enhanceStrip(strip), "11", 12);
+        if (complete() && (configOnly || best.title)) break;
       }
     }
-    if (top > 50 && !best.fields.bpm) {
-      for (const stretch of [0.85, 1, 1.25, 1.5]) {
-        await runAttempt(crop(page, 0, 0, page.width, top - 8, 650 / page.width, stretch), "6");
-        if (best.fields.bpm) break;
+    if (!complete()) {
+      // Lighting gradients and faint ruled paper can obscure the handwritten labels.
+      const page = inkPage(canvas);
+      for (const [x, y, w, h] of regions) {
+        await runAttempt(crop(page, x, y, w, h, Math.min(1.3, 1600 / Math.max(w, h))), "6", 8);
+        if (complete()) break;
       }
     }
-    if (top > 80 && !best.fields.bpm) {
-      // Separate a second handwritten line from the title above it.
-      for (const stretch of [0.75, 1, 1.25]) {
-        await runAttempt(crop(page, 0, top * 0.57, page.width, top * 0.39, 700 / page.width, stretch), "7");
-        if (best.fields.bpm) break;
-      }
-    }
-    if (configOnly && best.fields.bpm) return best;
-    if (!configOnly && right < page.width * 0.75) {
-      await runAttempt(crop(page, right, top * 0.85, page.width - right, page.height - top * 0.85), "6");
-    }
+    if (complete()) return best;
   }
-
-  if (best.fields.bpm && best.arrangement.length && best.title) {
-    // Handwritten N/G can be read as W/E in the same word as the SONG label.
-    best.title = best.title.replace(/\bS[Oo][wW][e6]$/, "SONG");
-    return best;
-  }
-  for (const attempt of attempts) {
-    await runAttempt(attempt.canvas, attempt.psm);
-  }
-
-  const complete =
-    best.fields.bpm !== undefined && (configOnly || best.arrangement.length > 0);
-  if (!complete) {
-    const enhanced = enhanceStrip(canvas);
-    for (const attempt of attempts) {
-      await runAttempt(enhanced, attempt.psm);
-    }
-  }
+  const whole = crop(canvas, 0, 0, canvas.width, canvas.height, Math.min(1, 1800 / Math.max(canvas.width, canvas.height)));
+  await runAttempt(whole, "11");
+  if (!complete()) await runAttempt(whole, "6");
+  if (!complete()) await runAttempt(enhanceStrip(whole), "11");
 
   return best;
 }

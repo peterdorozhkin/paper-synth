@@ -46,7 +46,7 @@ export function TemplateSheet() {
 
       <p className="template-hint no-print">
         Print the sheet or redraw the layout in your own squared notebook. Write the config
-        large: <b>BPM</b>, <b>SWING</b>, <b>STEPS</b>, <b>PATCH</b>. Patches:{" "}
+        large: <b>BPM</b>, <b>SWING</b>, <b>PATCH</b>. <b>STEPS</b> is optional; the grid width is detected automatically. Patches:{" "}
         <b>A — DUST</b>, <b>B — GLASS</b>, <b>C — RAIN</b>.
       </p>
 

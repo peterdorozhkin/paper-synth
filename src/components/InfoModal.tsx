@@ -70,8 +70,8 @@ export function InfoModal({ onClose }: InfoModalProps) {
               <p>
                 Draw up to 8 rows. Rows are voices from KICK to DUST,
                 columns are steps. Fill the active cells. Above the grid write the config:{" "}
-                <code>BPM 092</code>, <code>SWING 56</code>, <code>STEPS 16</code>,{" "}
-                <code>PATCH A</code>.
+                <code>BPM 092</code>, <code>SWING 56</code>, <code>PATCH A</code>. Steps are detected
+                automatically; write <code>STEPS 16</code> only to override the count.
               </p>
             </div>
           </li>
