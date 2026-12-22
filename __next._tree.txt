@@ -4,4 +4,4 @@
 :HL["/paper-synth/_next/static/css/4139af25dc6b9c6e.css","style"]
 :HL["/paper-synth/_next/static/css/57a238cfd94a74a2.css","style"]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"vhQOzaswlXQk30stGmd7F","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"q7putIkfve1B-rQl24Qp-","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
