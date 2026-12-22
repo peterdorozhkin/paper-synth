@@ -861,7 +861,6 @@ export function Studio() {
                 <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none" />
               </svg>
             </a>
-            <a href="/ru/" lang="ru" hrefLang="ru">Инструкция на русском</a>
             <a href="/template/" target="_blank" rel="noreferrer">
               Printable template
               <ArrowUpRight size={12} />

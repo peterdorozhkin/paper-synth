@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const origin = "https://neon-tibet.nicekestrel128.chatgpt.site";
+export const origin = (process.env.NEXT_PUBLIC_SITE_URL || "https://paper-synth.pages.dev").replace(/\/$/, "");
 export const instagram = "https://www.instagram.com/petya_dorozhkin/";
 
 export function pageMetadata(path: string, title: string, description: string): Metadata {

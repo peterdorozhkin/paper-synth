@@ -2,7 +2,7 @@
 
 *Paper drum machine*
 
-[Открыть Neon Tibet](https://neon-tibet.nicekestrel128.chatgpt.site/) · [Инструкция](https://neon-tibet.nicekestrel128.chatgpt.site/ru/)
+[Открыть Neon Tibet](https://paper-synth.pages.dev/) · [Шаблон для печати](https://paper-synth.pages.dev/template/)
 
 Бумажная драм-машина: вы рисуете паттерн в клеточках тетради, подписываете сверху конфиг (`BPM`, `SWING`, `STEPS`, `PATCH`), а камера превращает страницу в звучащий бит. Всё работает в браузере — без бэкенда и плагинов.
 
@@ -43,7 +43,7 @@ npm run build
 npm run start
 ```
 
-Статическая сборка для публикации в каталоге `out/` на macOS и Linux — `PAPER_STATIC=1 npm run build -- --webpack`. Канонический адрес и ссылки карты сайта задаются в `src/lib/site.ts`.
+Статическая сборка для публикации в каталоге `out/` на macOS и Linux — `PAPER_STATIC=1 npm run build -- --webpack`. Основной адрес и канонические URL: `https://paper-synth.pages.dev`. Для отдельной сборки его можно переопределить через `NEXT_PUBLIC_SITE_URL`. Коллекции и черновики хранятся отдельно в браузере для каждого адреса.
 
 Проверка типов и линтера:
 
