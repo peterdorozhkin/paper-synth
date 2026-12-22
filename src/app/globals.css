@@ -4456,15 +4456,17 @@ body { background-image: none; }
 /* The Default finish is an open, almost paper-like instrument panel. */
 .app[data-knob-skin="silver"] {
   isolation: isolate;
-  --accent: #addb35;
-  --accent-soft: #d3ef86;
+  --accent: #2f8d46;
+  --accent-soft: #91cfa0;
+  --on-accent: #091a0e;
   --ambient-base: linear-gradient(128deg, #f3f0e5 0%, #e5e9e9 48%, #eae5ef 100%);
   --ambient-plane: linear-gradient(165deg, #ffffff50, transparent 58%),
     linear-gradient(112deg, #e9edd6 0%, #e8eee8 32%, #e0e6f0 63%, #eee1eb 100%);
 }
 :root[data-theme="dark"] .app[data-knob-skin="silver"] {
-  --accent: #c2f542;
-  --accent-soft: #e0ff9a;
+  --accent: #36974d;
+  --accent-soft: #9bd6a3;
+  --on-accent: #08170c;
 }
 .ambient-field { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--ambient-base); }
 :root[data-theme="dark"] .ambient-field { display: none; }
@@ -4478,10 +4480,10 @@ body { background-image: none; }
 :root[data-theme="dark"] .app[data-knob-skin="silver"] .sound-card { background: transparent; box-shadow: none; }
 .app[data-knob-skin="silver"] .knobs-grid,
 :root[data-theme="dark"] .app[data-knob-skin="silver"] .knobs-grid { background: transparent; border-color: transparent; box-shadow: none; }
-:root:not([data-theme="dark"]) .app[data-knob-skin="silver"] .track-row.is-selected {
+:root .app[data-knob-skin="silver"] .track-row.is-selected {
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 25%, transparent), transparent 92%);
 }
-:root:not([data-theme="dark"]) .app[data-knob-skin="silver"] .song-section-btn.is-selected {
+:root .app[data-knob-skin="silver"] .song-section-btn.is-selected {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
@@ -4531,23 +4533,23 @@ body { background-image: none; }
   --on-accent: #06171a;
 }
 .app[data-knob-skin="classic"] :is(.scan-card, .scan-modal) { --accent: #4ab6bc; --accent-soft: #a7e1e2; --on-accent: #06171a; }
-.app[data-knob-skin="silver"] :is(.scan-card, .scan-modal) { --accent: #c2f542; --accent-soft: #e0ff9a; }
+.app[data-knob-skin="silver"] :is(.scan-card, .scan-modal) { --accent: #36974d; --accent-soft: #9bd6a3; --on-accent: #08170c; }
 :root .app[data-knob-skin="classic"] .track-row.is-selected {
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 23%, transparent), transparent 92%);
 }
 :root .app[data-knob-skin="classic"] .song-section-btn.is-selected { background: color-mix(in srgb, var(--accent) 19%, transparent); }
 /* A vintage VFD spectrum display with a discreet cyan pilot. */
 .retro-equalizer {
-  height: 110px; margin-top: 0; width: min(100%, 300px); max-width: 100%; padding: 9px 10px 7px;
+  height: 104px; margin-top: 0; width: min(100%, 300px); max-width: 100%; padding: 7px 10px 6px;
   display: flex; flex-direction: column; gap: 5px;
-  background: linear-gradient(165deg, #17282a 0%, #0e1c1e 40%, #0b1113 100%);
-  border: 1px solid #34494a; border-radius: 6px;
-  box-shadow: inset 0 1px 5px #000b, 0 1px 0 #ffffff17;
+  background: linear-gradient(165deg, #182a2b 0%, #11191a 70%, #101415 100%);
+  border: 0; border-radius: 5px; box-shadow: none;
 }
-.retro-eq-head,.retro-eq-scale { display: flex; justify-content: space-between; align-items: center; gap: 5px; font: 600 8px var(--font-mono); letter-spacing: .12em; color: #80a5a2; }
+:root[data-theme="dark"] .retro-equalizer { background: transparent; }
+.retro-eq-head,.retro-eq-scale { display: flex; justify-content: space-between; align-items: center; gap: 5px; font: 500 8px var(--font-mono); letter-spacing: .15em; color: #80a5a2; }
 .retro-eq-head > span:first-child { display: flex; align-items: center; gap: 5px; color: #96dfd9; }
 .retro-eq-head i { display: inline-block; flex: 0 0 5px; width: 5px; height: 5px; border-radius: 50%; background: #284a4b; }
-.retro-eq-head i.active { background: #6ed4d3; box-shadow: 0 0 5px #6ed4d377; }
+.retro-eq-head i.active { background: #6ed4d3; box-shadow: 0 0 4px #6ed4d350; }
 .retro-equalizer canvas { display: block; min-height: 0; flex: 1 1 0; width: 100%; }
 .retro-eq-scale { color: #709b99; font-size: 7px; }
 @media (max-width: 710px) {
@@ -4558,8 +4560,8 @@ body { background-image: none; }
 
 /* A low-intensity phosphor edge, visible only on dark Default controls. */
 :root[data-theme="dark"] .app[data-knob-skin="silver"] .step.is-active {
-  box-shadow: inset 0 -2px 0 #0002, 0 0 8px color-mix(in srgb, var(--accent) 25%, transparent);
+  box-shadow: inset 0 -2px 0 #0002, 0 0 7px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 :root[data-theme="dark"] .app[data-knob-skin="silver"] :is(.mode-tab.is-active, .seg-btn.is-active, .step-count, .keyboard-pad.is-hit) {
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 23%, transparent);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--accent) 27%, transparent);
 }
