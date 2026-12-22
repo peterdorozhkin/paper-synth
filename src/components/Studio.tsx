@@ -766,7 +766,6 @@ export function Studio() {
           </div>
           <p>An instrument by Neon Tibet</p>
           <div className="foot-links">
-            <a href={withBasePath("/ru/")} lang="ru" hrefLang="ru">На русском</a>
             <a href={instagram} aria-label="Instagram @petya_dorozhkin" title="@petya_dorozhkin"
               target="_blank" rel="noopener noreferrer" className="instagram-link">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
