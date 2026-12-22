@@ -4564,6 +4564,6 @@ body { background-image: none; }
   box-shadow: 0 0 7px color-mix(in srgb, var(--accent) 27%, transparent);
 }
 
-/* Midnight panels use surface contrast rather than an outline; interactive controls retain their borders. */
-.app[data-knob-skin="classic"] :is(.card, .scan-card) { border-color: transparent; }
+/* Themes use spacing and surfaces rather than outlines for large panels; interactive controls retain their borders. */
+.app :is(.card, .scan-card) { border-color: transparent; }
 .app[data-knob-skin="classic"] .knobs-grid { border-color: transparent; box-shadow: none; }
