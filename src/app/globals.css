@@ -4569,7 +4569,9 @@ body { background-image: none; }
 
 /* Midnight uses surface contrast instead of decorative outlines. */
 .app[data-knob-skin="classic"] :is(.card, .scan-card) { border-color: transparent; }
-.app[data-knob-skin="classic"] .knobs-grid { border-color: transparent; box-shadow: none; }
+/* Midnight sound controls share one flat, uninterrupted surface. */
+.app[data-knob-skin="classic"] .sound-card { background: var(--paper-2); }
+.app[data-knob-skin="classic"] .knobs-grid { background: transparent; border-color: transparent; box-shadow: none; }
 
 /* Keep labels legible against the inverted monochrome active surfaces. */
 .app[data-knob-skin="silver"] .hero mark,
