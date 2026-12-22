@@ -5,7 +5,7 @@ import type { DrumEngine } from "@/lib/audio";
 
 const BAND_EDGES = [0, 1, 2, 3, 4, 5, 7, 9, 12, 16, 20, 25, 31, 38, 47, 58, 71, 86, 103, 123, 145, 170, 196, 225, 256];
 
-/** A petrol-cyan VFD-style spectrum display, driven by live audio. */
+/** A dashboard-green VFD-style spectrum display, driven by live audio. */
 export function RetroEqualizer({ engineRef, active }: { engineRef: RefObject<DrumEngine | null>; active: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -31,17 +31,17 @@ export function RetroEqualizer({ engineRef, active }: { engineRef: RefObject<Dru
       const available = baseline - 3 * dpr;
       const xPitch = w / bands, barWidth = Math.max(1.7 * dpr, xPitch * .28);
       // Restrained horizontal markings instead of a boxed grid.
-      ctx.fillStyle = "#284244";
+      ctx.fillStyle = "#293d2d";
       ctx.globalAlpha = .32;
       for (let i = 1; i < 4; i++) ctx.fillRect(0, Math.round(available * i / 4), w, dpr * .55);
-      ctx.fillStyle = "#477476";
+      ctx.fillStyle = "#49684c";
       ctx.globalAlpha = .65;
       ctx.fillRect(0, Math.round(baseline), w, Math.max(1, dpr * .8));
       ctx.globalAlpha = 1;
       const phosphor = ctx.createLinearGradient(0, baseline, 0, 0);
-      phosphor.addColorStop(0, "#286e76");
-      phosphor.addColorStop(.55, "#4bb7b5");
-      phosphor.addColorStop(1, "#a0e7dc");
+      phosphor.addColorStop(0, "#3c6b2b");
+      phosphor.addColorStop(.55, "#76b94a");
+      phosphor.addColorStop(1, "#b4e89a");
       for (let band = 0; band < bands; band++) {
         const stride = 24 / bands;
         const lo = BAND_EDGES[band * stride], hi = BAND_EDGES[(band + 1) * stride];
@@ -61,7 +61,7 @@ export function RetroEqualizer({ engineRef, active }: { engineRef: RefObject<Dru
           ctx.fillRect(x, Math.round(baseline - height), barWidth, height);
         }
         if (playing && peaks[band] * available > dpr * 2) {
-          ctx.fillStyle = "#b0e8df";
+          ctx.fillStyle = "#d0f1b6";
           ctx.fillRect(x - dpr * .45, Math.round(baseline - peaks[band] * available), barWidth + dpr * .9, Math.max(1, dpr * 1.35));
         }
       }
