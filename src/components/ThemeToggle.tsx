@@ -12,7 +12,7 @@ function applyTheme(theme: Theme) {
   document.documentElement.style.colorScheme = theme;
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", theme === "dark" ? "#12110e" : "#f1ede3");
+    ?.setAttribute("content", theme === "dark" ? "#101113" : "#e6e6e2");
 }
 
 export function ThemeToggle({ compact = false }: { compact?: boolean }) {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
+import type { DrumEngine } from "@/lib/audio";
 import {
   KITS,
   TRACKS,
@@ -11,9 +12,9 @@ import {
 } from "@/lib/types";
 
 interface SequencerProps {
-  page: Page;
-  currentStep: number;
+  page: Pick<Page, "title" | "kit" | "steps" | "pattern">;
   isPlaying: boolean;
+  engineRef: RefObject<DrumEngine | null>;
   selectedTrack: TrackId;
   mutes: MuteMap;
   onToggleStep: (track: TrackId, step: number) => void;
@@ -24,10 +25,10 @@ interface SequencerProps {
   patternLetter?: string | null;
 }
 
-export function Sequencer({
+export const Sequencer = memo(function Sequencer({
   page,
-  currentStep,
   isPlaying,
+  engineRef,
   selectedTrack,
   mutes,
   onToggleStep,
@@ -37,6 +38,10 @@ export function Sequencer({
   patternLetter = null,
 }: SequencerProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const innerRef = useRef<HTMLDivElement | null>(null);
+  const playheadRef = useRef<HTMLDivElement | null>(null);
+  const stepLabelRef = useRef<HTMLSpanElement | null>(null);
+  const positionsRef = useRef<number[]>([]);
   const steps = page.steps;
   const groups = Math.max(1, Math.ceil(steps / 4));
   const compact = steps > 16;
@@ -46,27 +51,76 @@ export function Sequencer({
   );
   const kit = KITS[page.kit];
 
-  // Keep the playhead group visible when the grid scrolls horizontally.
+  // Measure the real grid (including responsive group gaps) only on layout
+  // changes. The animation then updates one composited transform per frame.
+  const measureGrid = useCallback(() => {
+    const inner = innerRef.current;
+    if (!inner) return;
+    const cells = Array.from(inner.querySelectorAll<HTMLElement>(".step-head-num[data-step]"));
+    if (!cells.length) { positionsRef.current = []; return; }
+    const origin = inner.getBoundingClientRect().left;
+    const bounds = cells.map(cell => cell.getBoundingClientRect());
+    positionsRef.current = [...bounds.map(rect => rect.left - origin), bounds[bounds.length - 1].right - origin];
+  }, []);
+  useLayoutEffect(measureGrid, [steps, measureGrid]);
   useEffect(() => {
-    if (currentStep < 0) return;
-    const container = scrollRef.current;
-    if (!container) return;
-    if (container.scrollWidth <= container.clientWidth + 4) return;
-    const group = Math.floor(currentStep / 4);
-    const head = container.querySelector<HTMLElement>(`[data-group="${group}"]`);
-    if (!head) return;
-    const labelWidth = 128;
-    const left = head.offsetLeft;
-    const right = left + head.offsetWidth;
-    const viewLeft = container.scrollLeft + labelWidth;
-    const viewRight = container.scrollLeft + container.clientWidth;
-    if (left < viewLeft || right > viewRight) {
-      container.scrollTo({
-        left: Math.max(0, left - labelWidth - 18),
-        behavior: "smooth",
-      });
-    }
-  }, [currentStep, steps]);
+    const inner = innerRef.current;
+    if (!inner) return;
+    const observer = new ResizeObserver(measureGrid);
+    observer.observe(inner);
+    return () => observer.disconnect();
+  }, [measureGrid]);
+
+  // Keep the 8 × N pad tree out of the animation loop. The audio clock
+  // drives one transform per frame and one text update per sixteenth note.
+  useEffect(() => {
+    const playhead = playheadRef.current;
+    if (!playhead) return;
+    if (!isPlaying) { playhead.classList.remove("is-visible"); return; }
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+    let lastStep = -1;
+    let lastGroup = -1;
+    let lastX = -1;
+    let visible = false;
+    const draw = () => {
+      const cursor = engineRef.current?.getPlaybackCursor();
+      const positions = positionsRef.current;
+      if (cursor && cursor.step >= 0 && cursor.step + 1 < positions.length) {
+        const start = positions[cursor.step];
+        const end = positions[cursor.step + 1];
+        const x = start + (end - start) * (reduced.matches ? 0 : cursor.progress);
+        if (x !== lastX) {
+          playhead.style.transform = `translate3d(${x}px, 0, 0)`;
+          lastX = x;
+        }
+        if (!visible) { playhead.classList.add("is-visible"); visible = true; }
+        if (lastStep !== cursor.step) {
+          lastStep = cursor.step;
+          if (stepLabelRef.current) stepLabelRef.current.textContent = `STEP ${pad2(cursor.step + 1)} / ${pad2(positions.length - 1)}`;
+        }
+        const group = Math.floor(cursor.step / 4);
+        if (group !== lastGroup) {
+          lastGroup = group;
+          const container = scrollRef.current;
+          if (container && container.scrollWidth > container.clientWidth + 4) {
+            const groupLeft = positions[group * 4];
+            const groupRight = positions[Math.min(group * 4 + 4, positions.length - 1)];
+            const viewLeft = container.scrollLeft + 128;
+            const viewRight = container.scrollLeft + container.clientWidth;
+            if (groupLeft < viewLeft || groupRight > viewRight) {
+              container.scrollTo({ left: Math.max(0, groupLeft - 146), behavior: group === 0 || reduced.matches ? "instant" : "smooth" });
+            }
+          }
+        }
+      } else if (visible) {
+        playhead.classList.remove("is-visible"); visible = false;
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => { cancelAnimationFrame(frame); playhead.classList.remove("is-visible"); };
+  }, [isPlaying, engineRef]);
 
   const innerStyle = {
     "--groups": groups,
@@ -112,7 +166,7 @@ export function Sequencer({
           </span>
           <span className={`seq-status ${isPlaying ? "is-playing" : ""}`}>
             <span className="status-dot" aria-hidden="true" />
-            {isPlaying ? `STEP ${pad2(currentStep + 1)} / ${pad2(steps)}` : "READY"}
+            <span ref={stepLabelRef}>{isPlaying ? `STEP 01 / ${pad2(steps)}` : "READY"}</span>
           </span>
         </div>
       </div>
@@ -121,7 +175,9 @@ export function Sequencer({
         <div
           className={`seq-inner ${compact ? "is-wide" : ""}`}
           style={innerStyle}
+          ref={innerRef}
         >
+          <div className="seq-playhead" ref={playheadRef} aria-hidden="true" />
           <div className="seq-row seq-head" aria-hidden="true">
             <div className="row-label row-label-head">
               <span>VOICE</span>
@@ -136,13 +192,11 @@ export function Sequencer({
                   {Array.from({ length: 4 }).map((_, offset) => {
                     const step = group * 4 + offset;
                     if (step >= steps) return <span key={step} />;
-                    const isPlayingStep = currentStep === step;
                     return (
                       <span
                         key={step}
-                        className={`step-head-num ${isPlayingStep ? "is-playing" : ""} ${
-                          offset === 0 ? "is-beat" : ""
-                        }`}
+                        data-step={step}
+                        className={`step-head-num ${offset === 0 ? "is-beat" : ""}`}
                       >
                         {compact && offset > 0 ? "·" : pad2(step + 1)}
                       </span>
@@ -196,14 +250,11 @@ export function Sequencer({
                         const step = group * 4 + offset;
                         if (step >= steps) return <span key={step} />;
                         const active = Boolean(page.pattern[track.id][step]);
-                        const isPlayingStep = currentStep === step;
                         return (
                           <button
                             type="button"
                             key={step}
-                            className={`step ${active ? "is-active" : ""} ${
-                              isPlayingStep ? "is-playing" : ""
-                            }`}
+                            className={`step ${active ? "is-active" : ""}`}
                             onClick={() => onToggleStep(track.id, step)}
                             aria-pressed={active}
                             aria-label={`${track.name}, step ${step + 1}: ${
@@ -234,4 +285,4 @@ export function Sequencer({
       </div>
     </section>
   );
-}
+});

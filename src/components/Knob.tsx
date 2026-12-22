@@ -206,22 +206,14 @@ export function Knob({
             />
           ))}
         </span>
-        <span
-          className="knob-ring"
-          style={{ "--norm": norm } as CSSProperties}
-          aria-hidden="true"
-        />
         <span className="knob-skirt" aria-hidden="true">
           <span
             className="knob-rotor"
             style={{ "--angle": `${angle}deg` } as CSSProperties}
           >
-            <span className="knob-cap">
-              <span className="knob-indicator" />
-            </span>
+            <span className="knob-indicator" />
           </span>
         </span>
-        <span className="knob-gloss" aria-hidden="true" />
       </div>
       <span className="knob-value">{readout ?? (valueText ?? label)}</span>
     </div>

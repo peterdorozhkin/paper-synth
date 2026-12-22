@@ -1,5 +1,7 @@
 "use client";
 
+import { withBasePath } from "@/lib/site";
+
 import {
   useCallback,
   useEffect,
@@ -28,6 +30,9 @@ import {
 import {
   detectGridQuad,
   detectGrids,
+  drawnSteps,
+  drawnRows,
+  refineFrame,
   extractPatternFromGrid,
   loadImageElement,
   loadOpenCV,
@@ -37,10 +42,7 @@ import {
 } from "@/lib/cv";
 import { defaultQuad, type Point, type Quad } from "@/lib/geometry";
 import {
-  countParsedFields,
-  countSongFields,
-  isOcrResultUseful,
-  recognizeConfigFromStrip,
+  recognizePageConfig,
   recognizeSongFromPage,
   type OcrResult,
   type SongOcrResult,
@@ -50,7 +52,6 @@ import {
   BPM_MAX,
   BPM_MIN,
   KIT_LIST,
-  ROWS,
   SWING_MAX,
   SWING_MIN,
   clamp,
@@ -69,7 +70,8 @@ export type ScanApplyResult =
   | { kind: "song"; song: ScanSong };
 
 interface ScannerModalProps {
-  autoStart: "camera" | "demo" | "song-demo";
+  autoStart: "camera" | "demo";
+  songMode: boolean;
   initialConfig: ScanConfig;
   onApply: (result: ScanApplyResult) => void;
   onClose: () => void;
@@ -87,6 +89,9 @@ type CameraState = "idle" | "requesting" | "ready" | "error";
 type DetectState = "idle" | "pending" | "found" | "not-found";
 type OcrState = "idle" | "running" | "done" | "error";
 type ConfigKey = keyof ScanConfig;
+
+const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
+const MAX_PHOTO_PIXELS = 50_000_000;
 
 function ScanNumberField({
   label,
@@ -139,12 +144,14 @@ function ScanNumberField({
 
 export function ScannerModal({
   autoStart,
+  songMode,
   initialConfig,
   onApply,
   onClose,
 }: ScannerModalProps) {
   const [phase, setPhase] = useState<Phase>("capture");
   const [config, setConfig] = useState<ScanConfig>(initialConfig);
+  const defaults = useRef(initialConfig);
 
   const [cameraState, setCameraState] = useState<CameraState>("idle");
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -187,6 +194,7 @@ export function ScannerModal({
   const mountedRef = useRef(true);
   const busyRef = useRef(false);
   const touchedRef = useRef<Set<ConfigKey>>(new Set());
+  const detectedStepsRef = useRef<number | null>(null);
 
   const cameraRunRef = useRef(0);
   const detectIdRef = useRef(0);
@@ -290,12 +298,14 @@ export function ScannerModal({
     };
     sourceRef.current = nextSource;
     touchedRef.current = new Set();
+    detectedStepsRef.current = null;
     detectAutoRef.current = false;
     ocrAutoRef.current = false;
     detectIdRef.current += 1;
     extractIdRef.current += 1;
     ocrIdRef.current += 1;
     setSource(nextSource);
+    setConfig(defaults.current);
     setQuad(null);
     setQuads([]);
     setActiveQuadIndex(0);
@@ -321,7 +331,12 @@ export function ScannerModal({
     setBusySource("demo");
     setFileError(null);
     try {
-      const img = await loadImageElement("/demo-page.png");
+      const name = songMode ? "/demo-song" : "/demo-page";
+      // Static exports include a pixel-identical lossless WebP, much smaller
+      // on weak connections; PNG remains the printable/downloadable original.
+      const img = process.env.NODE_ENV === "production"
+        ? await loadImageElement(withBasePath(`${name}.webp`)).catch(() => loadImageElement(withBasePath(`${name}.png`)))
+        : await loadImageElement(withBasePath(`${name}.png`));
       const canvas = prepareCanvas(img, img.naturalWidth, img.naturalHeight, 1600);
       if (!mountedRef.current) return;
       stopStream();
@@ -334,28 +349,7 @@ export function ScannerModal({
       busyRef.current = false;
       if (mountedRef.current) setBusySource(null);
     }
-  }, [acceptCanvas, stopStream]);
-
-  const loadDemoSong = useCallback(async () => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusySource("demo");
-    setFileError(null);
-    try {
-      const img = await loadImageElement("/demo-song.png");
-      const canvas = prepareCanvas(img, img.naturalWidth, img.naturalHeight, 1600);
-      if (!mountedRef.current) return;
-      stopStream();
-      acceptCanvas(canvas);
-    } catch {
-      if (mountedRef.current) {
-        setFileError("Couldn’t open the demo song. Try uploading a photo.");
-      }
-    } finally {
-      busyRef.current = false;
-      if (mountedRef.current) setBusySource(null);
-    }
-  }, [acceptCanvas, stopStream]);
+  }, [acceptCanvas, stopStream, songMode]);
 
   const handleFile = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
@@ -366,6 +360,14 @@ export function ScannerModal({
         setFileError("That isn’t an image. JPG, PNG or HEIC works best.");
         return;
       }
+      if (file.size > MAX_PHOTO_BYTES) {
+        setFileError("That photo is too large. Choose an image under 25 MB.");
+        return;
+      }
+      if (file.type === "image/svg+xml") {
+        setFileError("Choose a photo (JPG, PNG, WebP or HEIC) instead of an SVG file.");
+        return;
+      }
       if (busyRef.current) return;
       busyRef.current = true;
       setBusySource("upload");
@@ -373,6 +375,10 @@ export function ScannerModal({
       const objectUrl = URL.createObjectURL(file);
       try {
         const img = await loadImageElement(objectUrl);
+        if (img.naturalWidth * img.naturalHeight > MAX_PHOTO_PIXELS) {
+          if (mountedRef.current) setFileError("That photo is too large. Choose an image up to 50 megapixels.");
+          return;
+        }
         const canvas = prepareCanvas(img, img.naturalWidth, img.naturalHeight, 1600);
         if (!mountedRef.current) return;
         stopStream();
@@ -432,7 +438,16 @@ export function ScannerModal({
     const src = sourceRef.current;
     if (!cv || !src || !mountedRef.current) return;
 
-    if (overwrite) touchedRef.current = new Set();
+    if (overwrite) {
+      touchedRef.current = new Set();
+      try {
+        const widths = quadsRef.current.map(q => drawnSteps(cv, src.canvas, q))
+          .filter((n): n is number => n !== null).sort((a, b) => a - b);
+        if (widths.length) detectedStepsRef.current = widths[Math.floor(widths.length / 2)];
+      } catch {
+        // Keep the previous grid estimate if the corner adjustment is invalid.
+      }
+    }
     const requestId = (ocrIdRef.current += 1);
     setOcrState("running");
     setOcrError(null);
@@ -441,7 +456,7 @@ export function ScannerModal({
 
     try {
       if (quadsRef.current.length > 1) {
-        const result = await recognizeSongFromPage(src.canvas);
+        const result = await recognizeSongFromPage(src.canvas, quadsRef.current[0], false, quadsRef.current);
         if (!mountedRef.current || requestId !== ocrIdRef.current) return;
         setSongOcrInfo(result);
         setOcrState("done");
@@ -449,19 +464,16 @@ export function ScannerModal({
         setConfig((prev) => ({
           bpm: touched.has("bpm") ? prev.bpm : (result.fields.bpm ?? prev.bpm),
           swing: touched.has("swing") ? prev.swing : (result.fields.swing ?? prev.swing),
-          steps: touched.has("steps") ? prev.steps : (result.fields.steps ?? prev.steps),
+          steps: touched.has("steps") ? prev.steps : (result.fields.steps ?? detectedStepsRef.current ?? prev.steps),
           kit: touched.has("kit") ? prev.kit : (result.fields.kit ?? prev.kit),
         }));
         if (result.title) setSongTitle(result.title);
-        const available = quadsRef.current.map((_, index) => letterForIndex(index));
-        const letters = result.arrangement.filter((letter) => available.includes(letter));
-        if (letters.length > 0) setArrangementDraft(letters.join(" "));
+        if (result.arrangement.length > 0) setArrangementDraft(result.arrangement.join(" "));
         return;
       }
 
       const strip = warpHeaderStrip(cv, src.canvas, targetQuad);
-      if (!strip) throw new Error("header outside image");
-      const result = await recognizeConfigFromStrip(strip);
+      const result = await recognizePageConfig(src.canvas, targetQuad, strip);
       if (!mountedRef.current || requestId !== ocrIdRef.current) return;
       setOcrInfo(result);
       setOcrState("done");
@@ -469,7 +481,7 @@ export function ScannerModal({
       setConfig((prev) => ({
         bpm: touched.has("bpm") ? prev.bpm : (result.fields.bpm ?? prev.bpm),
         swing: touched.has("swing") ? prev.swing : (result.fields.swing ?? prev.swing),
-        steps: touched.has("steps") ? prev.steps : (result.fields.steps ?? prev.steps),
+        steps: touched.has("steps") ? prev.steps : (result.fields.steps ?? detectedStepsRef.current ?? prev.steps),
         kit: touched.has("kit") ? prev.kit : (result.fields.kit ?? prev.kit),
       }));
     } catch {
@@ -498,8 +510,7 @@ export function ScannerModal({
 
     if (autoStart === "demo") {
       void loadDemo();
-    } else if (autoStart === "song-demo") {
-      void loadDemoSong();
+
     }
 
     return () => {
@@ -507,7 +518,7 @@ export function ScannerModal({
       mountedRef.current = false;
       stopStream();
     };
-  }, [autoStart, loadDemo, loadDemoSong, stopStream]);
+  }, [autoStart, loadDemo, stopStream]);
 
   useEffect(() => {
     if (phase !== "capture" || cameraToken === 0) return;
@@ -530,10 +541,17 @@ export function ScannerModal({
       let found: Quad[] = [];
       try {
         const detections = detectGrids(cv, currentSource.canvas, configRef.current.steps);
-        found = detections.map((detection) => detection.quad);
+        found = detections.map(({quad, template}) => template ? quad : refineFrame(currentSource.canvas, quad));
         if (found.length === 0) {
           const single = detectGridQuad(cv, currentSource.canvas, configRef.current.steps);
           if (single) found = [single];
+        }
+        const widths = found.map(q => drawnSteps(cv, currentSource.canvas, q))
+          .filter((n): n is number => n !== null).sort((a,b) => a-b);
+        if (widths.length && !touchedRef.current.has("steps")) {
+          const steps = widths[Math.floor(widths.length / 2)];
+          detectedStepsRef.current = steps;
+          setConfig(prev => ({ ...prev, steps }));
         }
       } catch {
         found = [];
@@ -590,7 +608,7 @@ export function ScannerModal({
               cv,
               currentSource.canvas,
               currentQuad,
-              ROWS,
+              drawnRows(currentQuad, cols),
               cols,
             );
             return result ? result.pattern : null;
@@ -681,22 +699,20 @@ export function ScannerModal({
   const activeCount = patternForDisplay
     ? patternForDisplay.reduce((sum, row) => sum + row.filter(Boolean).length, 0)
     : 0;
-  const stepChoices = Array.from(new Set<number>([16, 32, 48, 64, config.steps])).sort(
-    (a, b) => a - b,
-  );
+  const stepChoices = Array.from({ length: 61 }, (_, i) => i + 4);
   const songPatternsReady =
     isSongScan &&
     patterns.length === quads.length &&
     patterns.every((item) => item && item[0]?.length === config.steps);
-  const canApply = isSongScan ? songPatternsReady : Boolean(patternForDisplay);
   const arrangementLetters = parseArrangement(arrangementDraft, sectionLetters);
   const arrangementInvalid = Array.from(
     new Set(
-      (arrangementDraft.toUpperCase().match(/[A-Z]/g) ?? []).filter(
+      (arrangementDraft.toUpperCase().match(/[0-9]/g) ?? []).filter(
         (letter) => !sectionLetters.includes(letter),
       ),
     ),
   );
+  const canApply = isSongScan ? songPatternsReady && arrangementInvalid.length === 0 : Boolean(patternForDisplay);
   const otherQuads = isSongScan
     ? quads
         .map((item, index) => ({ quad: item, label: letterForIndex(index), index }))
@@ -705,7 +721,7 @@ export function ScannerModal({
 
   const handleApply = () => {
     if (isSongScan) {
-      if (!songPatternsReady) return;
+      if (!songPatternsReady || arrangementInvalid.length > 0) return;
       const sections: SongSection[] = sectionLetters.map((letter, index) => ({
         letter,
         pattern: patternFromMatrix(patterns[index] as boolean[][], config.steps),
@@ -732,22 +748,23 @@ export function ScannerModal({
     });
   };
 
-  const ocrFieldsFound = ocrInfo ? countParsedFields(ocrInfo.fields) : 0;
-  const ocrUseful = ocrInfo ? isOcrResultUseful(ocrInfo) : false;
-  const songFieldsFound = songOcrInfo ? countParsedFields(songOcrInfo.fields) : 0;
-  const songMetaFound = songOcrInfo
-    ? (songOcrInfo.title ? 1 : 0) + (songOcrInfo.arrangement.length > 0 ? 1 : 0)
-    : 0;
-  const songOcrUseful = songOcrInfo
-    ? countSongFields(songOcrInfo) >= 2
-    : false;
+  const reading = ocrState === "running" || ocrState === "idle";
+  const fields = (songOcrInfo ?? ocrInfo)?.fields;
+  const recognized = [
+    fields?.bpm && `${fields.bpm} BPM`,
+    fields?.swing && `Swing ${fields.swing}%`,
+    fields?.steps && `${fields.steps} steps`,
+    fields?.kit?.toUpperCase(),
+    songOcrInfo?.title && "Title",
+    songOcrInfo?.arrangement.length && "Song order",
+  ].filter(Boolean);
 
   return (
     <div className="scan-modal" role="dialog" aria-modal="true" aria-label="Page scanner">
       <header className="scan-head">
         <div className="scan-brand">
           <Logo size={22} />
-          <span className="scan-brand-name">paper synth</span>
+          <span className="scan-brand-name">paper synth.</span>
           <span className="scan-brand-sep">/</span>
           <span className="scan-brand-page">page scanner</span>
         </div>
@@ -862,16 +879,7 @@ export function ScannerModal({
                   disabled={busySource !== null}
                 >
                   <Sparkles size={16} />
-                  Demo page
-                </button>
-                <button
-                  type="button"
-                  className="stage-btn"
-                  onClick={() => void loadDemoSong()}
-                  disabled={busySource !== null}
-                >
-                  <Sparkles size={16} />
-                  Demo song
+                  {songMode ? "Demo song" : "Demo pattern"}
                 </button>
               </div>
             </>
@@ -886,7 +894,7 @@ export function ScannerModal({
                   {detection === "found" ? (
                     isSongScan ? (
                       <>
-                        <Check size={13} /> Found grids: {quads.length} — A · B
+                        <Check size={13} /> Found grids: {quads.length} — 1 · 2
                         {quads.length > 2 ? ` · ${sectionLetters[quads.length - 1]}` : ""}
                       </>
                     ) : (
@@ -912,7 +920,7 @@ export function ScannerModal({
                   width={source.width}
                   height={source.height}
                   quad={quad}
-                  rows={ROWS}
+                  rows={drawnRows(quad, config.steps)}
                   cols={config.steps}
                   pattern={patternForDisplay}
                   frameRef={reviewFrameRef}
@@ -943,7 +951,7 @@ export function ScannerModal({
                   disabled={busySource !== null}
                 >
                   <Sparkles size={15} />
-                  Demo
+                  {songMode ? "Demo song" : "Demo pattern"}
                 </button>
                 {extracting ? (
                   <span className="stage-working" aria-live="polite">
@@ -976,7 +984,7 @@ export function ScannerModal({
                   <b>01</b>
                   <div>
                     <strong>Whole grid</strong>
-                    <span>All 8 rows and every step should be in frame.</span>
+                    <span>All rows and every step should be in frame.</span>
                   </div>
                 </li>
                 <li>
@@ -990,7 +998,7 @@ export function ScannerModal({
                   <b>03</b>
                   <div>
                     <strong>Config on top</strong>
-                    <span>BPM, SWING, STEPS and PATCH — large, on one line.</span>
+                    <span>Write TITLE and BPM above the grids. Add SONG: 11211 beside them.</span>
                   </div>
                 </li>
               </ol>
@@ -998,7 +1006,7 @@ export function ScannerModal({
               <div className="scan-spec">
                 <div>
                   <span>Format</span>
-                  <b>8 voices × 16–64 steps</b>
+                  <b>Up to 8 voices × 4–64 steps</b>
                 </div>
                 <div>
                   <span>Sound</span>
@@ -1006,7 +1014,7 @@ export function ScannerModal({
                 </div>
               </div>
 
-              <a className="scan-template-link" href="/template" target="_blank" rel="noreferrer">
+              <a className="scan-template-link" href={withBasePath("/template/")} target="_blank" rel="noreferrer">
                 <FileText size={15} />
                 Printable page template
                 <ArrowUpRight size={14} />
@@ -1032,7 +1040,7 @@ export function ScannerModal({
               </h2>
               <p className="panel-lead">
                 {isSongScan
-                  ? "Several grids found on this sheet: top-to-bottom they become patterns A, B, C. Click a pattern to adjust its corners."
+                  ? "Several grids found on this sheet: top-to-bottom they become patterns 1, 2, 3. Click a pattern to adjust its corners."
                   : "If the corners drifted, drag the handles. Config fields can be fixed by hand — the player takes values from here."}
               </p>
 
@@ -1060,13 +1068,11 @@ export function ScannerModal({
                       <LoaderCircle size={15} className="spin" />
                       <span>Reading handwritten config…</span>
                     </>
-                  ) : ocrState === "done" && (isSongScan ? songOcrUseful : ocrUseful) ? (
+                  ) : ocrState === "done" && recognized.length > 0 ? (
                     <>
                       <Sparkles size={15} />
                       <span>
-                        {isSongScan
-                          ? `Recognized: config ${songFieldsFound} of 4 · title and structure ${songMetaFound} of 2`
-                          : `Recognized fields: ${ocrFieldsFound} of 4 — check the values`}
+                        Read: {recognized.join(" · ")}{!fields?.bpm && " — check BPM manually"}
                       </span>
                     </>
                   ) : ocrState === "done" ? (
@@ -1103,7 +1109,7 @@ export function ScannerModal({
                     onChange={(value) => updateConfig({ swing: value }, ["swing"])}
                   />
                   <label className="scan-field">
-                    <span>STEPS</span>
+                    <span title="Detected from the grid unless STEPS is written on the sheet">STEPS</span>
                     <div className="scan-select">
                       <select
                         value={config.steps}
@@ -1223,7 +1229,7 @@ export function ScannerModal({
                         value={songTitle}
                         maxLength={34}
                         onChange={(event) => setSongTitle(event.target.value)}
-                        placeholder="SONG: TEST"
+                        placeholder="FIRST SONG"
                         spellCheck={false}
                         autoComplete="off"
                       />
@@ -1237,11 +1243,11 @@ export function ScannerModal({
                           setArrangementDraft(
                             event.target.value
                               .toUpperCase()
-                              .replace(/[^A-Z\s]/g, "")
+                              .replace(/[^0-9\s]/g, "")
                               .slice(0, 80),
                           )
                         }
-                        placeholder="A A A A B C A"
+                        placeholder="1 1 2 1 1"
                         spellCheck={false}
                         autoComplete="off"
                       />
@@ -1249,7 +1255,7 @@ export function ScannerModal({
                     <span className="scan-field-hint">
                       {arrangementInvalid.length > 0
                         ? `No pattern ${Array.from(new Set(arrangementInvalid)).join(", ")} on this sheet — available: ${sectionLetters.join(", ")}`
-                        : `Available letters: ${sectionLetters.join(", ")}. Spaces are optional: AAAABCA works too.`}
+                        : `Available patterns: ${sectionLetters.join(", ")}. Spaces are optional: 11211 works too.`}
                     </span>
                   </div>
                 </>
@@ -1289,10 +1295,10 @@ export function ScannerModal({
                   type="button"
                   className="apply-btn"
                   onClick={handleApply}
-                  disabled={!canApply || extracting}
+                  disabled={!canApply || extracting || reading}
                 >
                   <span>
-                    {extracting && !canApply
+                    {reading ? "Reading config…" : extracting && !canApply
                       ? "Mapping cells…"
                       : isSongScan
                         ? "Apply song to player"
@@ -1302,7 +1308,7 @@ export function ScannerModal({
                 </button>
                 <p>
                   {isSongScan
-                    ? "Patterns A, B, C, the structure and config replace the current song. You can switch to SONG in the studio and edit any cell."
+                    ? "Patterns 1, 2, 3, the structure and config replace the current song. You can switch to SONG in the studio and edit any cell."
                     : "The pattern and config replace the current page. Steps and sound stay editable in the studio."}
                 </p>
               </div>
