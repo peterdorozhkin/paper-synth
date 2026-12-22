@@ -69,7 +69,7 @@ export function Studio() {
   const [page, setPage] = useState<Page>(() => createSeedPage());
   const [mode, setMode] = useState<StudioMode>("live");
   const [song, setSong] = useState<Song>(() => createSeedSong());
-  const [silver, setSilver] = useState(false);
+  const [silver, setSilver] = useState(true);
   const [hydrated, setHydrated] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [startingAudio, setStartingAudio] = useState(false);
@@ -102,7 +102,7 @@ export function Studio() {
     let restoredSection: string | undefined;
     const restoredMutes = emptyMutes();
     try {
-      setSilver(window.localStorage.getItem(SKIN_KEY) === "silver");
+      setSilver(window.localStorage.getItem(SKIN_KEY) !== "classic");
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as {
@@ -584,6 +584,7 @@ export function Studio() {
       <header className="topbar">
         <a className="brand" href="#top" aria-label="neon tibet — back to top">
           <Logo className="brand-name" />
+          <span className={`brand-led${isPlaying ? " is-lit" : ""}`} aria-hidden="true" />
         </a>
 
         <nav className="topbar-nav" aria-label="Main navigation">
