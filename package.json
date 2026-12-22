@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "postbuild": "node scripts/generate-scan-assets.mjs && node scripts/generate-security-headers.mjs"
   },
   "dependencies": {
     "@techstark/opencv-js": "^5.0.0-release.1",

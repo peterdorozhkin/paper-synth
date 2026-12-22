@@ -8,10 +8,10 @@ import {
   CircleHelp,
   Printer,
 } from "lucide-react";
-import { DrumEngine, type EngineData, type EngineSongSection } from "@/lib/audio";
+import type { DrumEngine, EngineData, EngineSongSection } from "@/lib/audio";
+import { createStarterGroove, preserveLiveDraft, preserveSongDraft } from "@/lib/grooves";
 import {
   applyScanToPage,
-  clonePattern,
   createSeedPage,
   createSeedSong,
   defaultTrackSettings,
@@ -36,14 +36,20 @@ import {
   type TrackId,
   type TrackSettings,
 } from "@/lib/types";
-import { InfoModal } from "./InfoModal";
+import { Collection } from "./Collection";
+import dynamic from "next/dynamic";
+import { instagram } from "@/lib/site";
 import { Logo } from "./Logo";
-import { ScannerModal, type ScanApplyResult } from "./scanner/ScannerModal";
+import { Signal } from "./Signal";
+import type { ScanApplyResult } from "./scanner/ScannerModal";
 import { Sequencer } from "./Sequencer";
 import { SongPanel } from "./SongPanel";
 import { ThemeToggle } from "./ThemeToggle";
 import { SoundPanel } from "./SoundPanel";
 import { Transport } from "./Transport";
+
+const ScannerModal = dynamic(() => import("./scanner/ScannerModal").then(mod => mod.ScannerModal));
+const InfoModal = dynamic(() => import("./InfoModal").then(mod => mod.InfoModal));
 
 const STORAGE_KEY = "papersynth.studio.v1";
 
@@ -55,7 +61,7 @@ const SCAN_ART_ROWS: number[][] = [
 
 interface ScannerState {
   open: boolean;
-  mode: "camera" | "demo" | "song-demo";
+  mode: "camera" | "demo";
 }
 
 export function Studio() {
@@ -64,9 +70,9 @@ export function Studio() {
   const [song, setSong] = useState<Song>(() => createSeedSong());
   const [hydrated, setHydrated] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentStep, setCurrentStep] = useState(-1);
+  const [startingAudio, setStartingAudio] = useState(false);
   const [currentSection, setCurrentSection] = useState(0);
-  const [selectedSection, setSelectedSection] = useState("A");
+  const [selectedSection, setSelectedSection] = useState("1");
   const [selectedTrack, setSelectedTrack] = useState<TrackId>("kick");
   const [mutes, setMutes] = useState<MuteMap>(() => emptyMutes());
   const [scanner, setScanner] = useState<ScannerState>({ open: false, mode: "camera" });
@@ -74,6 +80,10 @@ export function Studio() {
   const [toast, setToast] = useState<string | null>(null);
 
   const engineRef = useRef<DrumEngine | null>(null);
+  const audioPromiseRef = useRef<Promise<DrumEngine> | null>(null);
+  const disposedRef = useRef(false);
+  const playRequestRef = useRef(0);
+  const playStartingRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((message: string) => {
@@ -82,60 +92,56 @@ export function Studio() {
     toastTimerRef.current = setTimeout(() => setToast(null), 3200);
   }, []);
 
-  // Restore the single notebook page from localStorage after hydration.
+  // Restore both modes, including untouched random starters.
   useEffect(() => {
+    let restoredPage: Page | null = null;
+    let restoredSong: Song | null = null;
+    let restoredMode: StudioMode = "live";
+    let restoredSection: string | undefined;
+    const restoredMutes = emptyMutes();
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as {
-          page?: unknown;
-          mutes?: Record<string, unknown>;
-          mode?: unknown;
-          song?: unknown;
+          mode?: unknown; selectedSection?: unknown; page?: unknown; mutes?: Record<string, unknown>; song?: unknown;
         };
-        const restored = sanitizeStoredPage(parsed?.page);
-        if (restored) setPage(restored);
-        const restoredSong = sanitizeStoredSong(parsed?.song);
-        if (restoredSong) {
-          setSong(restoredSong);
-          setSelectedSection(restoredSong.sections[0]?.letter ?? "A");
-        }
-        if (parsed?.mode === "song" && restoredSong) {
-          setMode("song");
-        }
+        restoredPage = sanitizeStoredPage(parsed?.page);
+        restoredSong = sanitizeStoredSong(parsed?.song);
+        if (parsed?.mode === "song" && restoredSong) restoredMode = "song";
+        if (typeof parsed?.selectedSection === "string") restoredSection = parsed.selectedSection;
         if (parsed?.mutes && typeof parsed.mutes === "object") {
-          setMutes((prev) => {
-            const next = { ...prev };
-            for (const id of TRACK_IDS) {
-              if (typeof parsed.mutes?.[id] === "boolean") {
-                next[id] = Boolean(parsed.mutes[id]);
-              }
-            }
-            return next;
-          });
+          for (const id of TRACK_IDS) restoredMutes[id] = parsed.mutes[id] === true;
         }
       }
     } catch {
-      // Corrupted storage should never break the studio.
+      // Corrupted or unavailable storage must not break the studio.
     }
+    if (restoredPage) setPage(restoredPage);
+    if (restoredSong) setSong(restoredSong);
+    setMutes(restoredMutes);
+    setSelectedSection(restoredSong?.sections.find(s => s.letter === restoredSection)?.letter
+      ?? restoredSong?.arrangement[0] ?? restoredSong?.sections[0]?.letter ?? "1");
+    setMode(restoredMode);
     setHydrated(true);
   }, []);
 
   // Persist with a small debounce so dragging sliders stays cheap.
   useEffect(() => {
     if (!hydrated) return;
-    const timer = setTimeout(() => {
+    const persist = () => {
       try {
         window.localStorage.setItem(
           STORAGE_KEY,
-          JSON.stringify({ page, mutes, mode, song }),
+          JSON.stringify({ page, mutes, mode, song, selectedSection }),
         );
       } catch {
         // Storage can be full or disabled; the app still works for this session.
       }
-    }, 180);
-    return () => clearTimeout(timer);
-  }, [page, mutes, mode, song, hydrated]);
+    };
+    const timer = setTimeout(persist, 180);
+    window.addEventListener("pagehide", persist);
+    return () => { clearTimeout(timer); window.removeEventListener("pagehide", persist); };
+  }, [page, mutes, mode, song, selectedSection, hydrated]);
 
   const songSequence = useMemo<EngineSongSection[] | null>(() => {
     if (mode !== "song") return null;
@@ -169,15 +175,37 @@ export function Studio() {
   const engineDataRef = useRef(engineData);
   engineDataRef.current = engineData;
 
-  useEffect(() => {
-    const engine = new DrumEngine(engineDataRef.current, (step, section) => {
-      setCurrentStep(step);
-      if (typeof section === "number") setCurrentSection(section);
+  // The synthesis and export code is not needed to display the first screen.
+  // Fetch it on musical interaction, rather than blocking hydration.
+  const getEngine = useCallback((): Promise<DrumEngine> => {
+    if (engineRef.current) return Promise.resolve(engineRef.current);
+    if (audioPromiseRef.current) return audioPromiseRef.current;
+    const pending = import("@/lib/audio").then(({ DrumEngine }) => {
+      if (disposedRef.current || audioPromiseRef.current !== pending) throw new Error("Studio closed");
+      const engine = new DrumEngine(engineDataRef.current, (_step, section) => {
+        if (typeof section === "number") setCurrentSection(section);
+      });
+      engineRef.current = engine;
+      return engine;
     });
-    engineRef.current = engine;
+    audioPromiseRef.current = pending;
+    void pending.catch(() => { if (audioPromiseRef.current === pending) audioPromiseRef.current = null; });
+    return pending;
+  }, []);
+  const warmAudio = useCallback(() => {
+    // Pointer/focus intent is a chance to fetch the engine before Play.
+    void import("@/lib/audio").catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    disposedRef.current = false;
     return () => {
-      engine.destroy();
+      disposedRef.current = true;
+      // This is a generation counter, not a DOM ref: invalidate pending Play on cleanup.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      playRequestRef.current++;
+      engineRef.current?.destroy();
       engineRef.current = null;
+      audioPromiseRef.current = null;
     };
   }, []);
 
@@ -191,29 +219,45 @@ export function Studio() {
     };
   }, []);
 
+  const stopAudio = useCallback(() => {
+    playRequestRef.current++;
+    playStartingRef.current = false;
+    engineRef.current?.stop();
+    setStartingAudio(false);
+    setIsPlaying(false);
+  }, []);
+
   const togglePlay = useCallback(async () => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    if (engine.isPlaying) {
-      engine.stop();
-      setIsPlaying(false);
-      return;
-    }
+    if (engineRef.current?.isPlaying) { stopAudio(); return; }
+    if (playStartingRef.current) return;
+    const request = ++playRequestRef.current;
+    playStartingRef.current = true;
+    setStartingAudio(true);
     try {
+      const engine = await getEngine();
+      if (request !== playRequestRef.current) return;
       engine.setData(engineDataRef.current);
       await engine.play();
+      if (request !== playRequestRef.current) { engine.stop(); return; }
       setIsPlaying(true);
     } catch {
-      setIsPlaying(false);
-      showToast("Couldn’t start audio. Check your device volume.");
+      if (request === playRequestRef.current) {
+        setIsPlaying(false);
+        showToast("Couldn’t start audio. Check your connection or device volume.");
+      }
+    } finally {
+      if (request === playRequestRef.current) {
+        playStartingRef.current = false;
+        setStartingAudio(false);
+      }
     }
-  }, [showToast]);
+  }, [getEngine, showToast, stopAudio]);
 
   // Space toggles playback unless a control or modal has focus.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.code !== "Space" || event.repeat) return;
-      if (scanner.open || showInfo) return;
+      if (scanner.open || showInfo || document.querySelector("dialog[open]")) return;
       const target = event.target as HTMLElement | null;
       if (target) {
         const tag = target.tagName;
@@ -234,11 +278,17 @@ export function Studio() {
   }, [scanner.open, showInfo, togglePlay]);
 
   const updatePage = useCallback((updater: (previous: Page) => Page) => {
-    setPage((previous) => ({ ...updater(previous), updatedAt: Date.now() }));
+    setPage((previous) => {
+      const next = updater(previous);
+      return { ...next, source: next.source === "seed" ? "manual" : next.source, updatedAt: Date.now() };
+    });
   }, []);
 
   const updateSong = useCallback((updater: (previous: Song) => Song) => {
-    setSong((previous) => ({ ...updater(previous), updatedAt: Date.now() }));
+    setSong((previous) => {
+      const next = updater(previous);
+      return { ...next, source: next.source === "seed" ? "manual" : next.source, updatedAt: Date.now() };
+    });
   }, []);
 
   const handleToggleStep = useCallback(
@@ -249,7 +299,7 @@ export function Studio() {
           source: "manual",
           sections: previous.sections.map((section) => {
             if (section.letter !== selectedSection) return section;
-            const pattern = clonePattern(section.pattern);
+            const pattern = { ...section.pattern, [track]: [...section.pattern[track]] };
             pattern[track][step] = !pattern[track][step];
             return { ...section, pattern };
           }),
@@ -257,7 +307,7 @@ export function Studio() {
         return;
       }
       updatePage((previous) => {
-        const pattern = clonePattern(previous.pattern);
+        const pattern = { ...previous.pattern, [track]: [...previous.pattern[track]] };
         pattern[track][step] = !pattern[track][step];
         return { ...previous, pattern, source: "manual" };
       });
@@ -349,21 +399,20 @@ export function Studio() {
     setMutes((previous) => ({ ...previous, [track]: !previous[track] }));
   }, []);
 
+  const previewTrack = useCallback(async (track: TrackId) => {
+    try {
+      const engine = await getEngine();
+      engine.setData(engineDataRef.current);
+      await engine.preview(track);
+    } catch { showToast("Couldn’t preview this voice. Try again."); }
+  }, [getEngine, showToast]);
+
   const handleSelectTrack = useCallback((track: TrackId) => {
     setSelectedTrack(track);
-    const engine = engineRef.current;
-    if (engine) {
-      engine.setData(engineDataRef.current);
-      void engine.preview(track).catch(() => undefined);
-    }
-  }, []);
+    void previewTrack(track);
+  }, [previewTrack]);
 
-  const handleAudition = useCallback(() => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    engine.setData(engineDataRef.current);
-    void engine.preview(selectedTrack).catch(() => undefined);
-  }, [selectedTrack]);
+  const handleAudition = useCallback(() => { void previewTrack(selectedTrack); }, [previewTrack, selectedTrack]);
 
   const handleSettingChange = useCallback(
     (key: keyof TrackSettings, value: number) => {
@@ -420,7 +469,7 @@ export function Studio() {
         const nextSong = songFromScan(result.song);
         setSong(nextSong);
         setMode("song");
-        setSelectedSection(nextSong.sections[0]?.letter ?? "A");
+        setSelectedSection(nextSong.sections[0]?.letter ?? "1");
         setCurrentSection(0);
         updatePage((previous) => ({
           ...previous,
@@ -448,7 +497,7 @@ export function Studio() {
       setMode(next);
       if (next === "song") {
         const firstLetter =
-          song.arrangement[0] ?? song.sections[0]?.letter ?? "A";
+          song.arrangement[0] ?? song.sections[0]?.letter ?? "1";
         setSelectedSection(firstLetter);
         setCurrentSection(0);
       }
@@ -466,6 +515,29 @@ export function Studio() {
     },
     [updateSong],
   );
+
+  const handleNewGroove = useCallback(() => {
+    try {
+      if (mode === "live") preserveLiveDraft(window.localStorage, page, mutes);
+      else preserveSongDraft(window.localStorage, page, song, mutes);
+    } catch {
+      // A new random groove is normally one click; only ask when we cannot
+      // retain the previous edited draft in browser storage.
+      if (!window.confirm("Can’t retain the current draft in Collection. Replace it anyway?")) return;
+    }
+    const fresh = createStarterGroove(mode === "song" ? song.title : page.title);
+    stopAudio();
+    setCurrentSection(0);
+    setMutes(emptyMutes());
+    if (mode === "song") {
+      setSong(fresh.song);
+      setSelectedSection("1");
+      setPage(prev => ({ ...prev, drive: fresh.page.drive, space: fresh.page.space, trackSettings: fresh.page.trackSettings }));
+    } else {
+      setPage(fresh.page);
+    }
+    showToast(`Random ${mode === "song" ? "song" : "beat"}: ${mode === "song" ? fresh.song.title : fresh.page.title}`);
+  }, [mode, page, song, mutes, showToast, stopAudio]);
 
   const selectedSectionData =
     song.sections.find((section) => section.letter === selectedSection) ??
@@ -498,69 +570,42 @@ export function Studio() {
     };
   }, [mode, page, song, selectedSectionData]);
 
+  const sequencerPage = useMemo(() => ({
+    title: displayPage.title, kit: displayPage.kit, steps: displayPage.steps, pattern: displayPage.pattern,
+  }), [displayPage.title, displayPage.kit, displayPage.steps, displayPage.pattern]);
   const selectedSettings = settingsForTrack(page.trackSettings, selectedTrack);
   const kit = KITS[displayPage.kit];
 
   return (
     <div className="app">
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="paper synth — back to top">
-          <Logo size={28} className="brand-logo" />
-          <span className="brand-name">paper synth</span>
-          <span className="brand-beta">β</span>
+        <a className="brand" href="#top" aria-label="paper synth. — back to top">
+          <Logo size={31} className="brand-logo" />
+          <span className="brand-name">paper synth.</span>
         </a>
 
-        <div className="topbar-meta" aria-hidden="true">
-          <span>PAPER DRUM MACHINE</span>
-          <i />
-          <span>8 VOICES</span>
-          <i />
-          <span>100% IN BROWSER</span>
-        </div>
-
         <nav className="topbar-nav" aria-label="Main navigation">
-          <button type="button" className="top-link" onClick={openInfo}>
+          <button type="button" className="top-link" aria-label="How it works" onClick={openInfo}>
             <CircleHelp size={15} />
             <span>How it works</span>
           </button>
-          <a className="top-link" href="/template" target="_blank" rel="noreferrer">
+          <a className="top-link" aria-label="Template" href="/template/" target="_blank" rel="noreferrer">
             <Printer size={15} />
             <span>Template</span>
           </a>
-          <ThemeToggle />
-          <button
-            type="button"
-            className="scan-cta"
-            onClick={() => openScanner("camera")}
-          >
-            <Camera size={16} />
-            Scan
-          </button>
+          <ThemeToggle compact />
         </nav>
       </header>
 
       <main className="shell" id="top">
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-copy">
-            <p className="eyebrow hero-eyebrow">
-              <span className="eyebrow-line" aria-hidden="true" />
-              PAPER DRUM MACHINE
-              <span className="eyebrow-sep">·</span>
-              V0.1
-            </p>
-            <h1 id="hero-title">
-              paper{" "}
-              <span>
-                <mark>synth.</mark>
-              </span>
-            </h1>
+            <h1 id="hero-title">paper <mark>synth.</mark></h1>
+            <p className="byline"><em>An instrument by Neon Tibet</em></p>
           </div>
-
+          <Signal engineRef={engineRef} active={isPlaying} />
           <div className="hero-side">
-            <p>
-              Draw steps into the squares and write tempo, swing and patch by hand.
-              Your camera reads the page and turns it into a beat — right in the browser.
-            </p>
+            <p>Draw a rhythm on paper. Scan it to hear the beat.</p>
             <div className="hero-actions">
               <button
                 type="button"
@@ -569,14 +614,13 @@ export function Studio() {
               >
                 <Camera size={17} />
                 Scan a page
-                <ArrowUpRight size={17} />
               </button>
               <button
                 type="button"
                 className="hero-secondary"
                 onClick={() => openScanner("demo")}
               >
-                Try demo photo
+                {mode === "song" ? "Song demo" : "Try demo"}
                 <ArrowRight size={15} />
               </button>
             </div>
@@ -606,16 +650,38 @@ export function Studio() {
                   SONG
                 </button>
               </div>
-              <span className="mode-hint">
-                {mode === "live"
-                  ? "LIVE — one sheet, one looping pattern"
-                  : "SONG — multiple patterns A · B · C in play order"}
-              </span>
+              <Collection
+                page={displayPage}
+                song={mode === "song" ? song : null}
+                section={selectedSection}
+                mutes={mutes}
+                notify={showToast}
+                onNewGroove={handleNewGroove}
+                onLoad={entry => {
+                  stopAudio();
+                  setCurrentSection(0);
+                  setMutes(entry.mutes);
+                  if (entry.song) {
+                    const restored = entry.song;
+                    setSong({ ...restored, id: crypto.randomUUID(), source: "manual" });
+                    setSelectedSection(restored.arrangement[0] ?? "1");
+                    setMode("song");
+                    const { drive, space, trackSettings } = entry.page;
+                    setPage(prev => ({ ...prev, drive, space, trackSettings }));
+                  } else {
+                    setPage({ ...entry.page, source: "manual" });
+                    setMode("live");
+                  }
+                  showToast(`Opened “${(entry.song ?? entry.page).title}”`);
+                }}
+              />
             </div>
 
             <Transport
               isPlaying={isPlaying}
               onTogglePlay={() => void togglePlay()}
+              audioLoading={startingAudio}
+              onAudioIntent={warmAudio}
               bpm={displayPage.bpm}
               onBpmChange={handleBpmChange}
               swing={displayPage.swing}
@@ -629,6 +695,7 @@ export function Studio() {
 
             {mode === "song" ? (
               <SongPanel
+                key={song.id}
                 song={song}
                 selectedLetter={selectedSection}
                 playingLetter={playingLetter}
@@ -638,10 +705,10 @@ export function Studio() {
               />
             ) : null}
 
-            <Sequencer
-              page={displayPage}
-              currentStep={currentStep}
+            {hydrated ? <Sequencer
+              page={sequencerPage}
               isPlaying={isPlaying}
+              engineRef={engineRef}
               selectedTrack={selectedTrack}
               mutes={mutes}
               onToggleStep={handleToggleStep}
@@ -649,11 +716,16 @@ export function Studio() {
               onToggleMute={handleToggleMute}
               onTitleChange={handleTitleChange}
               patternLetter={mode === "song" ? selectedSection : null}
-            />
+            /> : (
+              <section className="seq-card card seq-placeholder" aria-label="Sequencer" aria-busy="true">
+                <div className="seq-top"><div className="seq-heading"><span className="eyebrow">PAGE 01 / PATTERN</span><p className="seq-placeholder-label">Preparing a fresh groove…</p></div></div>
+                <div className="seq-placeholder-grid" aria-hidden="true" />
+              </section>
+            )}
 
             <section className="flow-card card" aria-label="How it works">
               <div className="flow-head">
-                <span className="eyebrow">THREE STEPS</span>
+                <h2 className="eyebrow">Free online drum machine</h2>
                 <span className="flow-hand" aria-hidden="true">
                   paper → scanner → beat
                 </span>
@@ -662,31 +734,22 @@ export function Studio() {
                 <li>
                   <b>01</b>
                   <div>
-                    <strong>Draw a beat</strong>
-                    <span>
-                      Fill cells in the 8 × 16 grid. Above the grid write BPM, SWING, STEPS
-                      and PATCH.
-                    </span>
+                    <strong>Scan a hand-drawn beat</strong>
+                    <span>Fill in a grid on paper. Use Scan a page to take a photo or upload one. Check the tempo and steps before you play.</span>
                   </div>
                 </li>
                 <li>
                   <b>02</b>
                   <div>
-                    <strong>Capture the page</strong>
-                    <span>
-                      Use the camera or a photo: grid corners, cells and config can all be
-                      adjusted before launch.
-                    </span>
+                    <strong>Shape the drum sounds</strong>
+                    <span>Click a step to edit the rhythm. Select a voice in the virtual drum synth to tune the kick, shorten a snare or pan the hi-hats.</span>
                   </div>
                 </li>
                 <li>
                   <b>03</b>
                   <div>
-                    <strong>Press play</strong>
-                    <span>
-                      Hit Space or PLAY. Click a cell to toggle a step; the Sound panel
-                      shapes each voice.
-                    </span>
+                    <strong>Export WAV or MIDI</strong>
+                    <span>Download a stereo WAV loop with effects or a MIDI file with editable notes. In Song mode, export the full arrangement or one pattern.</span>
                   </div>
                 </li>
               </ol>
@@ -762,15 +825,7 @@ export function Studio() {
                     className="scan-card-demo"
                     onClick={() => openScanner("demo")}
                   >
-                    Try the demo page
-                    <ArrowUpRight size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="scan-card-demo"
-                    onClick={() => openScanner("song-demo")}
-                  >
-                    Try the demo song
+                    {mode === "song" ? "Try the demo song" : "Try the demo pattern"}
                     <ArrowUpRight size={14} />
                   </button>
                 </div>
@@ -782,11 +837,20 @@ export function Studio() {
         <footer className="site-foot">
           <div className="foot-brand">
             <Logo size={18} />
-            <span>paper synth</span>
+            <span>paper synth.</span>
           </div>
-          <p>Paper sounds louder. Your page is stored locally in your browser.</p>
+          <p>An instrument by Neon Tibet</p>
           <div className="foot-links">
-            <a href="/template" target="_blank" rel="noreferrer">
+            <a href={instagram} aria-label="Instagram @petya_dorozhkin" title="@petya_dorozhkin"
+              target="_blank" rel="noopener noreferrer" className="instagram-link">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="5" />
+                <circle cx="12" cy="12" r="4.25" />
+                <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none" />
+              </svg>
+            </a>
+            <a href="/template/" target="_blank" rel="noreferrer">
               Printable template
               <ArrowUpRight size={12} />
             </a>
@@ -800,6 +864,7 @@ export function Studio() {
       {scanner.open ? (
         <ScannerModal
           autoStart={scanner.mode}
+          songMode={mode === "song"}
           initialConfig={{
             bpm: displayPage.bpm,
             swing: displayPage.swing,

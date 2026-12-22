@@ -1,15 +1,15 @@
-import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/site";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { TemplateSheet } from "@/components/TemplateSheet";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
-export const metadata: Metadata = {
-  title: "Page template — paper synth",
-  description:
-    "Printable paper synth page template: 8 × 16 or 8 × 32 grid with BPM, SWING, STEPS and PATCH config fields.",
-};
+export const metadata = pageMetadata(
+  "/template/",
+  "Printable Drum Sequencer Grid — 8, 16 or 32 Steps | Paper Synth",
+  "Print a free A4 beat grid, fill in your kick, snare and hi-hat patterns, then scan the sheet with Paper Synth to play or export your beat.",
+);
 
 export default function TemplatePage() {
   return (
@@ -21,7 +21,7 @@ export default function TemplatePage() {
         </Link>
         <div className="template-brand">
           <Logo size={22} />
-          <span>paper synth</span>
+          <span>paper synth.</span>
         </div>
         <div className="template-top-right">
           <span className="template-top-note">PAGE TEMPLATE · A4</span>
@@ -31,9 +31,9 @@ export default function TemplatePage() {
 
       <div className="template-heading no-print">
         <p className="eyebrow">PRINT · A4 · B&amp;W OR COLOR</p>
-        <h1>A page for your notebook.</h1>
+        <h1>Printable drum sequencer grid.</h1>
         <p>
-          Pick 16 or 32 steps, print it and fill it in by hand. The scanner understands both
+          Pick 8, 16 or 32 steps, print it and fill it in by hand. The scanner understands both
           the printed template and a hand-drawn grid in a regular squared notebook.
         </p>
       </div>

@@ -30,6 +30,7 @@ const DIGIT_FIXES: Record<string, string> = {
   D: "0",
   I: "1",
   l: "1",
+  L: "1",
   "|": "1",
   "!": "1",
   Z: "2",
@@ -54,7 +55,7 @@ function cleanNumeric(raw: string): number | null {
 }
 
 function isValidSteps(value: number | null): value is number {
-  return value !== null && value >= 4 && value <= MAX_STEPS && value % 4 === 0;
+  return value !== null && value >= 4 && value <= MAX_STEPS;
 }
 
 function normalizeText(text: string): string {
@@ -83,16 +84,16 @@ function matchField(text: string, pattern: RegExp): string | null {
  * SWING, STEPS, PATCH) and then falls back to the canonical field order used
  * by the printable template, which is resilient to Tesseract dropping labels.
  */
-export function parseConfigText(engineText: string): OcrParse {
+export function parseConfigText(engineText: string, allowFallback = true): OcrParse {
   const upper = normalizeText(engineText);
   const spaced = spaceGluedTokens(upper);
   const haystack = `${upper} ${spaced}`;
 
   const fields: Partial<ScanConfig> = {};
 
-  const bpmRaw = matchField(haystack, /(?:BPM|BPN|ВРИ|ТЕМП|TEMPO)\s*[.:\-=]*\s*([0-9OoQDIl|!ZzSsGbT]{2,3})/);
-  const swingRaw = matchField(haystack, /(?:SWING|SWNG|SWINC|СВИНГ|5WING)\s*[.:\-=]*\s*([0-9OoQDIl|!ZzSsGbT]{1,3})/);
-  const stepsRaw = matchField(haystack, /(?:STEPS|STEP|STPS|STFPS|5TEPS|ШАГИ)\s*[.:\-=]*\s*([0-9OoQDIl|!ZzSsGbT]{1,2})/);
+  const bpmRaw = matchField(upper, /\b(?:[B8]\s*P\s*[MN]|ВРИ|ТЕМП|TEMPO)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT](?:\s*[0-9OQDIL|!ZSGBT]){1,2})(?!\s*[0-9])(?![A-ZА-Я])/);
+  const swingRaw = matchField(haystack, /(?:SWING|SWNG|SWINC|СВИНГ|5WING)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT]{1,3})/);
+  const stepsRaw = matchField(upper, /\b(?:STEPS|STEP|STPS|STFPS|5TEPS|ШАГИ)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT](?:\s*[0-9OQDIL|!ZSGBT])?)(?!\s*[0-9])(?![A-ZА-Я])/);
   const patchRaw = matchField(haystack, /(?:PATCH|PACH|PATCN|ПАТЧ)\s*[.:\-=]*\s*([ABC])/);
 
   if (bpmRaw) {
@@ -103,7 +104,7 @@ export function parseConfigText(engineText: string): OcrParse {
     const swing = cleanNumeric(swingRaw);
     if (swing !== null && swing >= SWING_MIN && swing <= SWING_MAX) fields.swing = swing;
   }
-  if (stepsRaw) {
+  if (stepsRaw && /[0-9]/.test(stepsRaw)) {
     const steps = cleanNumeric(stepsRaw);
     if (isValidSteps(steps)) fields.steps = steps;
   }
@@ -118,15 +119,15 @@ export function parseConfigText(engineText: string): OcrParse {
   const numbers = numberTokens.filter((n) => n > 0 && n <= 999);
 
   // Canonical order fallback: BPM, SWING, STEPS (the order printed on the template).
-  const ordered = findOrderedAssignment(numbers);
+  const ordered = allowFallback && numbers.length <= 6 ? findOrderedAssignment(numbers) : null;
   if (ordered) {
     if (fields.bpm === undefined) fields.bpm = ordered.bpm;
     if (fields.swing === undefined) fields.swing = ordered.swing;
-    if (fields.steps === undefined) fields.steps = ordered.steps;
+    // STEPS is optional. Only an explicit label may override the detected grid width.
   }
 
   let patchLetter: string | null = patchRaw ? patchRaw.toUpperCase() : null;
-  if (!fields.kit) {
+  if (allowFallback && !fields.kit) {
     // Standalone A/B/C near the end of the header is almost always the patch.
     const letters = Array.from(spaced.matchAll(/(?:^|\s)([ABC])(?=\s|$)/g)).map((m) => m[1]);
     if (letters.length > 0) {
@@ -331,8 +332,22 @@ export async function recognizeConfigFromStrip(
   return best;
 }
 
+export async function recognizePageConfig(
+  canvas: HTMLCanvasElement,
+  grid: import("./geometry").Quad,
+  strip: HTMLCanvasElement | null,
+): Promise<OcrResult> {
+  const local = strip ? await recognizeConfigFromStrip(strip) : null;
+  if (local && countParsedFields(local.fields) === 4) return local;
+  const page = await recognizeSongFromPage(canvas, grid, true);
+  if (!local) return page;
+  // A stray A/B/C in a drawing is not a patch label.
+  const labelled = parseConfigText(local.engineText, false);
+  return { ...page, fields: { ...labelled.fields, ...page.fields } };
+}
+
 export function isOcrResultUseful(result: OcrResult): boolean {
-  return countParsedFields(result.fields) >= 2;
+  return countParsedFields(result.fields) >= 1;
 }
 
 /* --------------------------------------------------------------- songs --- */
@@ -347,191 +362,148 @@ export interface SongOcrResult extends SongParse {
   engineText: string;
 }
 
-const ARRANGEMENT_STOP_WORDS = new Set([
-  "SONG",
-  "SONGS",
-  "TEST",
-  "BPM",
-  "BPN",
-  "TEMPO",
-  "SWING",
-  "SWNG",
-  "STEPS",
-  "STEP",
-  "PATCH",
-  "PAGE",
-  "NAME",
-  "TITLE",
-  "TRACK",
-  "KICK",
-  "SNARE",
-  "CLAP",
-  "HAT",
-  "OPEN",
-  "RIM",
-  "TOM",
-  "DUST",
-  "GLASS",
-  "RAIN",
-  "DRUM",
-  "MACHINE",
-  "PAPER",
-  "SYNTH",
-  "LIVE",
-  "LOOP",
-  "INTRO",
-  "VERSE",
-  "CHORUS",
-  "OUTRO",
-  "BRIDGE",
-]);
-
-const ARRANGEMENT_CHAR_FIXES: Record<string, string> = {
-  "4": "A",
-  "8": "B",
-  "6": "C",
-};
-
-function arrangementFromLine(line: string): string[] | null {
-  const upper = line
-    .toUpperCase()
-    .replace(/[«»"'`]/g, " ")
-    .replace(/[^A-Z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!upper || upper.length > 80) return null;
-  const words = upper.split(" ");
-  if (words.some((word) => ARRANGEMENT_STOP_WORDS.has(word))) return null;
-  // Lines with numbers like "16 STEPS" or "BPM 110" are never arrangements.
-  if (/\b\d{2,}\b/.test(upper)) return null;
-  if (words.some((word) => /\d/.test(word) && !/^[486]+$/.test(word))) return null;
-  const tokens = words.map((word) =>
-    word
-      .split("")
-      .map((char) => ARRANGEMENT_CHAR_FIXES[char] ?? char)
-      .join(""),
-  );
-  const joined = tokens.join("");
-  if (joined.length < 2 || joined.length > 64) return null;
-  if (!/^[A-Z]+$/.test(joined)) return null;
-  const letters = joined.split("");
-  // Accept only letters that can be pattern labels (A..H) and avoid random
-  // single words from headings.
-  if (letters.some((letter) => letter < "A" || letter > "H")) return null;
-  if (tokens.length === 1 && tokens[0].length < 2) return null;
-  if (tokens.length === 1 && !/(.)\1/.test(tokens[0]) && tokens[0].length < 5) return null;
-  return letters;
-}
-
-/** Parses full-page OCR text from a song sheet: config, title and A–H sequence. */
 export function parseSongText(engineText: string): SongParse {
-  const base = parseConfigText(engineText);
-  const rawLines = engineText.split(/\r?\n/);
-  const lines = rawLines.map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
-
-  let title: string | null = null;
-  const titleLine = lines.find((line) =>
-    /^(?:SONG|ПЕСНЯ|TITLE|TRACK|NAME)\s*[.:\-=]/i.test(line),
-  );
-  if (titleLine) {
-    const match = /^(?:SONG|ПЕСНЯ|TITLE|TRACK|NAME)\s*[.:\-=]\s*(.+)$/i.exec(titleLine);
-    if (match) {
-      const cleaned = match[1]
-        .replace(/[^A-Za-zА-Яа-яЁё0-9 _-]/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 34);
-      if (cleaned.length >= 2) title = cleaned;
-    }
-  }
-
-  let arrangement: string[] = [];
-  for (let i = lines.length - 1; i >= 0; i -= 1) {
-    // A title line ("SONG: TEST") is not an arrangement.
-    if (/^(?:SONG|ПЕСНЯ|TITLE|TRACK|NAME)\s*[.:\-=]/i.test(lines[i])) continue;
-    const candidate = arrangementFromLine(lines[i]);
-    if (candidate && candidate.length > arrangement.length) {
-      arrangement = candidate;
-    }
-  }
-  if (arrangement.length === 0) {
-    // Sometimes Tesseract glues the arrangement onto one line with symbols.
-    for (let i = lines.length - 1; i >= 0; i -= 1) {
-      const compact = lines[i].toUpperCase().replace(/[^A-H\s]/g, " ");
-      const candidate = arrangementFromLine(compact);
-      if (candidate && candidate.length > arrangement.length) arrangement = candidate;
-    }
-  }
-
-  return { ...base, title, arrangement };
+  // Keep the labels and their values together even if OCR inserts a line break.
+  const order = /\b[S5]\s*[O0]\s*[NMW]\s*[G6E]\s*[:.=\-]?\s*((?:[0-9Il|!Z]+)(?:[ \t,.-]+[0-9Il|!Z]+)*)(?![a-z0-9])/gi;
+  const titles = /\b(?:T[I1]TLE|NAME|TRACK)\s*[:.=\-]?\s*([^\r\n]*?)(?=\s+\b(?:[B8]\s*P\s*[MN]|TEMPO|SWING|STEPS|PATCH|[S5]\s*[O0]\s*[NMW]\s*[G6E](?=[ \t]*[:.=\-]?[ \t]*[0-9Il|!Z]))\s*[:.=\-]?|\r?\n|$)/gi;
+  const title = Array.from(engineText.matchAll(titles), m => m[1].trim().replace(/[^a-zа-яё0-9]+$/i, "").slice(0, 34)).find(Boolean) || null;
+  const arrangements = Array.from(engineText.matchAll(order), m => m[1]
+    .replace(/[Il|!]/gi, "1").replace(/Z/gi, "2")
+    .replace(/[^0-9]/g, "").slice(0, 64).split(""));
+  const arrangement = arrangements.sort((a, b) => b.length - a.length)[0] ?? [];
+  const config = engineText.replace(order, " ").replace(titles, " ");
+  return { ...parseConfigText(config, false), title, arrangement };
 }
 
-function scoreSongParse(parsed: SongParse, confidence: number): number {
-  return (
-    countParsedFields(parsed.fields) * 100 +
-    (parsed.arrangement.length > 0 ? 80 + Math.min(30, parsed.arrangement.length) : 0) +
-    (parsed.title ? 25 : 0) +
-    confidence * 0.1
-  );
+// Subtract a blurred copy to remove lighting gradients and faint paper lines.
+function inkPage(canvas: HTMLCanvasElement) {
+  const out = document.createElement("canvas");
+  out.width = canvas.width;
+  out.height = canvas.height;
+  const ctx = out.getContext("2d")!;
+  ctx.filter = `blur(${Math.max(5, canvas.width / 110)}px)`;
+  ctx.drawImage(canvas, 0, 0);
+  ctx.filter = "none";
+  const bg = ctx.getImageData(0, 0, out.width, out.height).data;
+  const image = canvas.getContext("2d")!.getImageData(0, 0, out.width, out.height);
+  const data = image.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const ink = bg[i+1] - data[i+1] > 17 && bg[i+3] > 245;
+    data[i] = data[i+1] = data[i+2] = ink ? 0 : 255;
+  }
+  ctx.putImageData(image, 0, 0);
+  return out;
+}
+
+function crop(page: HTMLCanvasElement, x: number, y: number, w: number, h: number, scale = 0.6, stretch = 1) {
+  const out = document.createElement("canvas");
+  out.width = Math.round(w * scale * stretch);
+  out.height = Math.round(h * scale);
+  out.getContext("2d")!.drawImage(page, x, y, w, h, 0, 0, out.width, out.height);
+  return out;
 }
 
 /**
  * Runs OCR on the whole page for multi-pattern song sheets: the config block,
- * the title and the letter arrangement below the grids are all read together.
+ * the title and the numeric arrangement beside the grids are all read together.
  */
 export async function recognizeSongFromPage(
   canvas: HTMLCanvasElement,
+  grid?: import("./geometry").Quad,
+  configOnly = false,
+  grids: import("./geometry").Quad[] = grid ? [grid] : [],
 ): Promise<SongOcrResult> {
   const worker = await getOcrWorker();
-  const attempts: Array<{ canvas: HTMLCanvasElement; psm: string }> = [
-    { canvas, psm: "6" },
-    { canvas, psm: "11" },
-  ];
-
-  let best: SongOcrResult = {
-    fields: {},
-    numbers: [],
-    patchLetter: null,
-    raw: "",
-    title: null,
-    arrangement: [],
-    confidence: 0,
-    engineText: "",
+  const best: SongOcrResult = {
+    fields: {}, numbers: [], patchLetter: null, raw: "", title: null,
+    arrangement: [], confidence: 0, engineText: "",
   };
-  let bestScore = -1;
-
-  const runAttempt = async (input: HTMLCanvasElement, psm: string) => {
+  const quality: Partial<Record<keyof ScanConfig | "title" | "arrangement", number>> = {};
+  const runAttempt = async (input: HTMLCanvasElement, psm: string, regionBonus = 0) => {
     try {
-      await worker.setParameters({
-        tessedit_pageseg_mode: psm,
-        preserve_interword_spaces: "1",
-      });
+      await worker.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: "1" });
       const { data } = await worker.recognize(input);
       const text = data.text ?? "";
       const parsed = parseSongText(text);
       const confidence = Number(data.confidence ?? 0);
-      const score = scoreSongParse(parsed, confidence);
-      if (score > bestScore) {
-        bestScore = score;
-        best = { ...parsed, confidence, engineText: text };
+      const score = confidence + regionBonus;
+      for (const key of ["bpm", "swing", "steps", "kit"] as const) {
+        const value = parsed.fields[key];
+        if (value !== undefined && score > (quality[key] ?? -1)) {
+          Object.assign(best.fields, { [key]: value });
+          quality[key] = score;
+        }
       }
+      if (parsed.title && score > (quality.title ?? -1)) {
+        // Tesseract can read the capital pair NG as “we” on graph paper.
+        // Only repair a mixed-case suffix after an all-caps word.
+        best.title = parsed.title.replace(/(\b[A-Z]{2,} +)Sowe$/, "$1SONG");
+        quality.title = score;
+      }
+      if (parsed.arrangement.length) {
+        // A longer, credible read can recover repeated bars omitted by an earlier pass.
+        const valid = parsed.arrangement.every(d => Number(d) >= 1 && (!grids.length || Number(d) <= grids.length));
+        const orderScore = score + Math.min(parsed.arrangement.length, 32) * 2 + (valid ? 20 : 0);
+        if (orderScore > (quality.arrangement ?? -1)) {
+          best.arrangement = parsed.arrangement;
+          quality.arrangement = orderScore;
+        }
+      }
+      if (confidence > best.confidence) best.confidence = confidence;
+      if (text.trim()) best.engineText += `${text}\n`;
     } catch {
-      // Try the next pass; OCR failure should never block the scanner.
+      // A failed pass must not block editing the scanned grid.
     }
   };
 
-  for (const attempt of attempts) {
-    await runAttempt(attempt.canvas, attempt.psm);
-  }
-
-  const complete =
-    countParsedFields(best.fields) >= 3 && best.arrangement.length > 0;
-  if (!complete) {
-    const enhanced = enhanceStrip(canvas);
-    for (const attempt of attempts) {
-      await runAttempt(enhanced, attempt.psm);
+  const complete = () => best.fields.bpm !== undefined && (configOnly || best.arrangement.length > 0);
+  if (grids.length) {
+    const points = grids.flat();
+    const top = Math.max(0, Math.min(...points.map(p => p.y)) - 4);
+    const bottom = Math.min(canvas.height, Math.max(...points.map(p => p.y)) + 4);
+    const left = Math.max(0, Math.min(...points.map(p => p.x)) - 4);
+    const right = Math.min(canvas.width, Math.max(...points.map(p => p.x)) + 4);
+    const regions = [
+      [0, 0, canvas.width, top],
+      [0, bottom, canvas.width, canvas.height - bottom],
+      [right, top, canvas.width - right, bottom - top],
+      [0, top, left, bottom - top],
+    ].filter(([, , w, h]) => w > 35 && h > 35);
+    // Use full-resolution text outside the detected grids before trying the noisy page.
+    // Limit each OCR image to ~1600 pixels on its longest edge.
+    const strips = regions.map(([x, y, w, h]) => crop(canvas, x, y, w, h, Math.min(1.5, 1600 / Math.max(w, h))));
+    for (const strip of strips) {
+      await runAttempt(strip, "6", 18);
+      if (configOnly && countParsedFields(best.fields) === 4) return best;
+      if (!configOnly && best.title && complete() && countParsedFields(best.fields) === 4) break;
     }
+    if (!complete() || (!configOnly && !best.title)) {
+      for (const strip of strips) {
+        await runAttempt(enhanceStrip(strip), "11", 12);
+        if (complete() && (configOnly || best.title)) break;
+      }
+    }
+    if (!complete()) {
+      // Lighting gradients and faint ruled paper can obscure the handwritten labels.
+      const page = inkPage(canvas);
+      if (top > 50 && !best.fields.bpm) {
+        // Read the header at two aspect ratios for narrow handwritten digits.
+        for (const stretch of [0.85, 1.5, 1]) {
+          await runAttempt(crop(page, 0, 0, canvas.width, top - 4, 0.45, stretch), "6", 22);
+          if (best.fields.bpm && (configOnly || best.title)) break;
+        }
+      }
+      for (const [x, y, w, h] of regions) {
+        await runAttempt(crop(page, x, y, w, h, Math.min(1.3, 1600 / Math.max(w, h))), "6", 8);
+        if (complete()) break;
+      }
+    }
+    if (complete()) return best;
   }
+  const whole = crop(canvas, 0, 0, canvas.width, canvas.height, Math.min(1, 1800 / Math.max(canvas.width, canvas.height)));
+  await runAttempt(whole, "11");
+  if (!complete()) await runAttempt(whole, "6");
+  if (!complete()) await runAttempt(enhanceStrip(whole), "11");
 
   return best;
 }

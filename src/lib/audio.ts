@@ -1,3 +1,4 @@
+import { renderTomFx } from "./dust";
 import {
   clamp,
   TRACK_IDS,
@@ -45,8 +46,8 @@ interface KitSynth {
   rimDecay: number;
   tomF: number;
   tomDecay: number;
-  dustF: number;
-  dustDecay: number;
+  tomFxF: number;
+  tomFxDecay: number;
   masterCut: number;
   reverbSeconds: number;
   reverbDecay: number;
@@ -73,8 +74,8 @@ const KIT_SYNTH: Record<KitId, KitSynth> = {
     rimDecay: 0.085,
     tomF: 88,
     tomDecay: 0.32,
-    dustF: 1120,
-    dustDecay: 0.46,
+    tomFxF: 105,
+    tomFxDecay: 0.43,
     masterCut: 13200,
     reverbSeconds: 2.6,
     reverbDecay: 2.6,
@@ -99,8 +100,8 @@ const KIT_SYNTH: Record<KitId, KitSynth> = {
     rimDecay: 0.06,
     tomF: 112,
     tomDecay: 0.2,
-    dustF: 1850,
-    dustDecay: 0.3,
+    tomFxF: 142,
+    tomFxDecay: 0.29,
     masterCut: 16800,
     reverbSeconds: 1.8,
     reverbDecay: 3.1,
@@ -125,8 +126,8 @@ const KIT_SYNTH: Record<KitId, KitSynth> = {
     rimDecay: 0.14,
     tomF: 78,
     tomDecay: 0.42,
-    dustF: 840,
-    dustDecay: 0.58,
+    tomFxF: 82,
+    tomFxDecay: 0.53,
     masterCut: 9800,
     reverbSeconds: 3.6,
     reverbDecay: 2.15,
@@ -144,7 +145,7 @@ const REVERB_SEND: Record<TrackId, number> = {
   open: 0.3,
   rim: 0.42,
   tom: 0.16,
-  dust: 0.58,
+  dust: 0.32,
 };
 
 const DELAY_SEND: Record<TrackId, number> = {
@@ -155,7 +156,7 @@ const DELAY_SEND: Record<TrackId, number> = {
   open: 0.05,
   rim: 0.32,
   tom: 0.06,
-  dust: 0.1,
+  dust: 0.2,
 };
 
 const VELOCITY: Record<TrackId, number> = {
@@ -181,35 +182,6 @@ function makeWhiteNoise(ctx: BaseAudioContext, seconds: number): AudioBuffer {
       data[i] = Math.random() * 2 - 1;
     }
   }
-  return buffer;
-}
-
-function makeCrackle(ctx: BaseAudioContext, seconds: number): AudioBuffer {
-  const length = Math.floor(ctx.sampleRate * seconds);
-  const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
-
-  for (let channel = 0; channel < 2; channel += 1) {
-    const data = buffer.getChannelData(channel);
-    // A soft, slightly dark tape hiss floor.
-    let last = 0;
-    for (let i = 0; i < length; i += 1) {
-      const white = Math.random() * 2 - 1;
-      last = last * 0.82 + white * 0.18;
-      data[i] = last * 0.055;
-    }
-    // Sparse vinyl-like pops and ticks.
-    let cursor = 200 + Math.floor(Math.random() * 1800);
-    while (cursor < length - 80) {
-      const amplitude = (0.16 + Math.random() * 0.55) * (Math.random() < 0.5 ? -1 : 1);
-      const popLength = 8 + Math.floor(Math.random() * 26);
-      for (let j = 0; j < popLength && cursor + j < length; j += 1) {
-        data[cursor + j] +=
-          amplitude * Math.exp(-j / (popLength * 0.24)) * (Math.random() * 0.8 + 0.2);
-      }
-      cursor += 600 + Math.floor(Math.random() * 5200);
-    }
-  }
-
   return buffer;
 }
 
@@ -253,7 +225,7 @@ function makeDriveCurve(amount: number): Float32Array<ArrayBuffer> {
 }
 
 export class DrumEngine {
-  private ctx: AudioContext | null = null;
+  private ctx: AudioContext | OfflineAudioContext | null = null;
   private data: EngineData;
   private onStep: (step: number, section?: number) => void;
 
@@ -281,7 +253,7 @@ export class DrumEngine {
   private trackPan = {} as Record<TrackId, StereoPannerNode>;
 
   private noiseBuffer: AudioBuffer | null = null;
-  private crackleBuffer: AudioBuffer | null = null;
+  private tomFxBuffers: Partial<Record<KitId, AudioBuffer>> = {};
   private impulseBuffers: Partial<Record<KitId, AudioBuffer>> = {};
   private currentKit: KitId | null = null;
 
@@ -292,7 +264,8 @@ export class DrumEngine {
   private songStep = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
   private raf: number | null = null;
-  private uiQueue: Array<{ step: number; time: number; section?: number }> = [];
+  private uiQueue: Array<{ step: number; time: number; endTime: number; section?: number }> = [];
+  private lastUiEvent: (typeof this.uiQueue)[number] | null = null;
   private lastDrive = -1;
 
   constructor(data: EngineData, onStep: (step: number, section?: number) => void) {
@@ -300,14 +273,65 @@ export class DrumEngine {
     this.onStep = onStep;
   }
 
+  /** Render the same voices and effects as live playback, without touching its clock. */
+  static async render(data: EngineData) {
+    const rate = 44100;
+    const sections = data.song ?? [data];
+    const stepDuration = 15 / data.bpm;
+    const duration = sections.reduce((sum, section) => sum + section.steps, 0) * stepDuration;
+    // Pre-roll a cycle for loops, so delay and reverb carry across the seam.
+    const start = data.song ? 0.2 : duration + 0.2;
+    const tail = data.song ? Math.max(2, KIT_SYNTH[data.kit].reverbSeconds) : 0;
+    const offset = Math.round(start * rate);
+    const length = Math.round((duration + tail) * rate);
+    const context = new OfflineAudioContext(2, offset + length, rate);
+    const engine = new DrumEngine(data, () => {});
+    engine.ctx = context;
+    engine.buildGraph(context);
+    const schedule = (base: number) => {
+      let cursor = 0;
+      for (const section of sections) {
+        for (let step = 0; step < section.steps; step++) {
+          engine.scheduleStep(step, base + cursor * stepDuration, section.pattern, section.steps);
+          cursor++;
+        }
+      }
+    };
+    if (!data.song) schedule(0.2);
+    schedule(start);
+    return { audio: await context.startRendering(), offset, length };
+  }
+
   get isPlaying(): boolean {
     return this.playing;
   }
 
+  /** Fractional grid position from the actual audio clock, not a UI timer. */
+  getPlaybackCursor(): { step: number; progress: number } | null {
+    if (!this.playing || !this.ctx) return null;
+    const now = this.ctx.currentTime;
+    let event = this.lastUiEvent;
+    let next = this.uiQueue[0];
+    // The animation frame may run just before the UI event queue is flushed.
+    for (let i = 0; i < this.uiQueue.length && this.uiQueue[i].time <= now; i++) {
+      event = this.uiQueue[i];
+      next = this.uiQueue[i + 1];
+    }
+    if (!event) return null;
+    const end = next?.time ?? event.endTime;
+    return { step: event.step, progress: clamp((now - event.time) / Math.max(0.001, end - event.time), 0, 1) };
+  }
+
   setData(data: EngineData): void {
-    const kitChanged = data.kit !== this.data.kit;
+    const previous = this.data;
+    const kitChanged = data.kit !== previous.kit;
     this.data = data;
-    if (this.ctx) this.applyData(kitChanged);
+    // Pattern, mute and arrangement updates are read by the scheduler. They
+    // do not need to rewrite every AudioParam in the mixer on each pad click.
+    if (this.ctx && (kitChanged || data.trackSettings !== previous.trackSettings ||
+      data.drive !== previous.drive || data.space !== previous.space || data.bpm !== previous.bpm)) {
+      this.applyData(kitChanged);
+    }
   }
 
   async ensure(): Promise<AudioContext> {
@@ -319,6 +343,7 @@ export class DrumEngine {
       this.ctx = new Ctor({ latencyHint: "interactive" });
       this.buildGraph(this.ctx);
     }
+    if (!("close" in this.ctx)) throw new Error("Offline engine");
     if (this.ctx.state === "suspended") {
       await this.ctx.resume();
     }
@@ -334,6 +359,7 @@ export class DrumEngine {
     this.songStep = 0;
     this.nextStepTime = ctx.currentTime + 0.075;
     this.uiQueue = [];
+    this.lastUiEvent = null;
     this.timer = setInterval(() => this.schedulerTick(), LOOKAHEAD_MS);
     this.schedulerTick();
     this.raf = requestAnimationFrame(() => this.flushUiQueue());
@@ -350,6 +376,7 @@ export class DrumEngine {
       this.raf = null;
     }
     this.uiQueue = [];
+    this.lastUiEvent = null;
     this.onStep(-1);
   }
 
@@ -357,6 +384,11 @@ export class DrumEngine {
     const ctx = await this.ensure();
     const t = ctx.currentTime + 0.025;
     this.triggerTrack(track, t, 1, true);
+  }
+
+  readSpectrum(bins: Uint8Array<ArrayBuffer>): void {
+    if (this.analyser) this.analyser.getByteFrequencyData(bins);
+    else bins.fill(0);
   }
 
   getLevel(): number {
@@ -373,16 +405,15 @@ export class DrumEngine {
   destroy(): void {
     this.stop();
     if (this.ctx) {
-      void this.ctx.close();
+      if ("close" in this.ctx) void this.ctx.close();
       this.ctx = null;
     }
   }
 
   // ---------------------------------------------------------------- graph ---
 
-  private buildGraph(ctx: AudioContext): void {
+  private buildGraph(ctx: BaseAudioContext): void {
     this.noiseBuffer = makeWhiteNoise(ctx, 4);
-    this.crackleBuffer = makeCrackle(ctx, 4);
     this.levelBuffer = new Float32Array(new ArrayBuffer(512 * 4));
 
     this.mixIn = ctx.createGain();
@@ -509,6 +540,7 @@ export class DrumEngine {
 
     if (kitChanged || this.currentKit !== this.data.kit) {
       this.currentKit = this.data.kit;
+      this.getTomFxBuffer(ctx, kit);
       if (this.convolver) {
         let impulse = this.impulseBuffers[this.data.kit];
         if (!impulse) {
@@ -527,8 +559,29 @@ export class DrumEngine {
     if (!ctx || !this.playing) return;
     const song = this.data.song && this.data.song.length > 0 ? this.data.song : null;
 
+    const stepSeconds = 60 / clamp(this.data.bpm, 40, 220) / 4;
+    // Background tabs or a slow device can suspend timers. Skip missed beats
+    // rather than synthesizing a burst of hundreds of overdue drum hits.
+    if (this.nextStepTime < ctx.currentTime - stepSeconds) {
+      const missed = Math.ceil((ctx.currentTime - this.nextStepTime) / stepSeconds);
+      this.nextStepTime += missed * stepSeconds;
+      if (song) {
+        const lengths = song.map(section => clamp(Math.round(section.steps), 4, 64));
+        const total = lengths.reduce((sum, length) => sum + length, 0);
+        const sectionIndex = clamp(this.songIndex, 0, song.length - 1);
+        const absolute = lengths.slice(0, sectionIndex).reduce((sum, length) => sum + length, 0) + this.songStep;
+        let position = (absolute + missed) % total;
+        this.songIndex = 0;
+        while (position >= lengths[this.songIndex]) position -= lengths[this.songIndex++];
+        this.songStep = position;
+      } else {
+        const steps = clamp(Math.round(this.data.steps), 4, 64);
+        this.nextStep = (this.nextStep + missed) % steps;
+      }
+      this.uiQueue = this.uiQueue.filter(event => event.time >= ctx.currentTime);
+    }
+
     while (this.nextStepTime < ctx.currentTime + SCHEDULE_AHEAD) {
-      const stepSeconds = 60 / clamp(this.data.bpm, 40, 220) / 4;
 
       if (song) {
         if (this.songIndex >= song.length) this.songIndex = 0;
@@ -584,12 +637,14 @@ export class DrumEngine {
       this.triggerTrack(id, time + this.humanizeOffset(id), accent * VELOCITY[id], false);
     }
 
-    this.uiQueue.push({ step, time, section });
+    const nextStep = (step + 1) % steps;
+    const endTime = baseTime + stepSeconds + (nextStep % 2 === 1 ? swingDelay : 0);
+    this.uiQueue.push({ step, time, endTime, section });
   }
 
   private humanizeOffset(id: TrackId): number {
     const kit = KIT_SYNTH[this.data.kit];
-    if (id === "kick" || id === "dust") return 0;
+    if (id === "kick") return 0;
     const amount = id === "hat" ? 0.7 : 1;
     return (Math.random() * 2 - 1) * kit.humanize * amount;
   }
@@ -600,9 +655,12 @@ export class DrumEngine {
       return;
     }
     const now = this.ctx.currentTime;
-    while (this.uiQueue.length > 0 && this.uiQueue[0].time <= now + 0.012) {
+    while (this.uiQueue.length > 0 && this.uiQueue[0].time <= now) {
       const event = this.uiQueue.shift();
-      if (event) this.onStep(event.step, event.section);
+      if (event) {
+        this.lastUiEvent = event;
+        this.onStep(event.step, event.section);
+      }
     }
     this.raf = requestAnimationFrame(() => this.flushUiQueue());
   }
@@ -643,24 +701,14 @@ export class DrumEngine {
         this.voiceTom(safeTime, vel, kit, pitch, decayMul);
         break;
       case "dust":
-        this.voiceDust(safeTime, vel, kit, pitch, decayMul);
+        this.voiceTomFx(safeTime, vel, kit, pitch, decayMul);
         break;
     }
   }
 
   private noiseSource(time: number, duration: number): AudioBufferSourceNode {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const buffer = this.noiseBuffer as AudioBuffer;
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    const maxOffset = Math.max(0, buffer.duration - duration - 0.05);
-    source.start(time, Math.random() * maxOffset, duration);
-    return source;
-  }
-
-  private crackleSource(time: number, duration: number): AudioBufferSourceNode {
-    const ctx = this.ctx as AudioContext;
-    const buffer = this.crackleBuffer as AudioBuffer;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const maxOffset = Math.max(0, buffer.duration - duration - 0.05);
@@ -675,7 +723,7 @@ export class DrumEngine {
     pitch: number,
     decayMul: number,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn.kick;
     const f = kit.kickF * pitch;
     const duration = Math.max(0.14, kit.kickDecay * decayMul);
@@ -731,7 +779,7 @@ export class DrumEngine {
     pitch: number,
     decayMul: number,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn.snare;
     const f = kit.snareF * pitch;
     const bodyDecay = Math.max(0.07, kit.snareDecay * 0.72 * decayMul);
@@ -805,7 +853,7 @@ export class DrumEngine {
     pitch: number,
     decayMul: number,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn.clap;
     const tailDecay = Math.max(0.12, kit.clapDecay * decayMul);
     const bursts = [0, 0.011, 0.023, 0.036];
@@ -853,7 +901,7 @@ export class DrumEngine {
     decayMul: number,
     open: boolean,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn[open ? "open" : "hat"];
     const decay = Math.max(
       open ? 0.1 : 0.02,
@@ -925,7 +973,7 @@ export class DrumEngine {
     pitch: number,
     decayMul: number,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn.rim;
     const f = kit.rimF * pitch;
     const decay = Math.max(0.04, kit.rimDecay * decayMul);
@@ -992,7 +1040,7 @@ export class DrumEngine {
     pitch: number,
     decayMul: number,
   ): void {
-    const ctx = this.ctx as AudioContext;
+    const ctx = this.ctx as BaseAudioContext;
     const out = this.trackIn.tom;
     const f = kit.tomF * pitch;
     const duration = Math.max(0.12, kit.tomDecay * decayMul);
@@ -1033,62 +1081,31 @@ export class DrumEngine {
     skin.connect(bandpass).connect(skinGain).connect(out);
   }
 
-  private voiceDust(
-    t: number,
-    vel: number,
-    kit: KitSynth,
-    pitch: number,
-    decayMul: number,
-  ): void {
-    const ctx = this.ctx as AudioContext;
-    const out = this.trackIn.dust;
-    const swell = 0.085;
-    const tail = Math.max(0.24, kit.dustDecay * decayMul);
-    const end = t + swell + tail + 0.18;
+  private getTomFxBuffer(ctx: BaseAudioContext, kit: KitSynth): AudioBuffer {
+    let buffer = this.tomFxBuffers[this.data.kit];
+    if (!buffer) {
+      const samples = renderTomFx(ctx.sampleRate, kit.tomFxF, kit.tomFxDecay);
+      buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+      buffer.copyToChannel(samples, 0);
+      this.tomFxBuffers[this.data.kit] = buffer;
+    }
+    return buffer;
+  }
 
-    // Reversed-feeling noise swell.
-    const noise = this.noiseSource(t, end - t + 0.05);
-    const bandpass = ctx.createBiquadFilter();
-    bandpass.type = "bandpass";
-    bandpass.frequency.setValueAtTime(kit.dustF * pitch * 0.75, t);
-    bandpass.frequency.exponentialRampToValueAtTime(kit.dustF * pitch * 1.35, t + swell + tail * 0.4);
-    bandpass.Q.value = 0.85;
-    const highpass = ctx.createBiquadFilter();
-    highpass.type = "highpass";
-    highpass.frequency.value = 240;
-    const swellGain = ctx.createGain();
-    swellGain.gain.setValueAtTime(0.0001, t);
-    swellGain.gain.linearRampToValueAtTime(0.3 * vel, t + swell);
-    swellGain.gain.exponentialRampToValueAtTime(0.0001, end);
-    noise
-      .connect(bandpass)
-      .connect(highpass)
-      .connect(swellGain)
-      .connect(out);
-
-    // Crackling tape layer, slightly wider and brighter.
-    const crackleDuration = Math.min(0.95, end - t + 0.05);
-    const crackle = this.crackleSource(t, crackleDuration);
-    const crackleHighpass = ctx.createBiquadFilter();
-    crackleHighpass.type = "highpass";
-    crackleHighpass.frequency.value = 780;
-    const crackleGain = ctx.createGain();
-    crackleGain.gain.setValueAtTime(0.0001, t);
-    crackleGain.gain.linearRampToValueAtTime(0.78 * vel, t + 0.04);
-    crackleGain.gain.exponentialRampToValueAtTime(0.0001, end);
-    crackle.connect(crackleHighpass).connect(crackleGain).connect(out);
-
-    // Faint ghost tone, like a reversed pad bleeding through the paper.
-    const ghost = ctx.createOscillator();
-    ghost.type = "triangle";
-    ghost.frequency.setValueAtTime(kit.dustF * 0.19 * pitch, t);
-    ghost.frequency.linearRampToValueAtTime(kit.dustF * 0.205 * pitch, t + swell + tail);
-    const ghostGain = ctx.createGain();
-    ghostGain.gain.setValueAtTime(0.0001, t);
-    ghostGain.gain.linearRampToValueAtTime(0.065 * vel, t + swell + tail * 0.42);
-    ghostGain.gain.exponentialRampToValueAtTime(0.0001, end);
-    ghost.connect(ghostGain).connect(out);
-    ghost.start(t);
-    ghost.stop(end + 0.05);
+  private voiceTomFx(t: number, vel: number, kit: KitSynth, pitch: number, decayMul: number): void {
+    const ctx = this.ctx as BaseAudioContext;
+    const buffer = this.getTomFxBuffer(ctx, kit);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const rate = pitch * (.992 + Math.random() * .016);
+    source.playbackRate.setValueAtTime(rate, t);
+    const duration = Math.min(buffer.duration / rate, .085 + kit.tomFxDecay * 1.9 * decayMul);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(.84 * vel, t);
+    gain.gain.setValueAtTime(.84 * vel, t + duration * .5);
+    gain.gain.exponentialRampToValueAtTime(.0001, t + duration);
+    source.connect(gain).connect(this.trackIn.dust);
+    source.start(t);
+    source.stop(t + duration);
   }
 }

@@ -14,8 +14,8 @@ export function PatternPreview({
   variant = "dark",
   showLabels = true,
 }: PatternPreviewProps) {
-  const safeSteps = Math.max(4, Math.round(steps / 4) * 4);
-  const groups = safeSteps / 4;
+  const safeSteps = Math.max(4, Math.round(steps));
+  const groups = Math.ceil(safeSteps / 4);
 
   return (
     <div className={`mini-pattern mini-pattern--${variant}`} aria-hidden="true">
@@ -30,6 +30,7 @@ export function PatternPreview({
               <div className="mini-group" key={group}>
                 {Array.from({ length: 4 }).map((_, offset) => {
                   const step = group * 4 + offset;
+                  if (step >= safeSteps) return null;
                   const active = Boolean(pattern[id]?.[step]);
                   return (
                     <span

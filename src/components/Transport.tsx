@@ -7,7 +7,8 @@ import {
   BPM_MAX,
   BPM_MIN,
   KIT_LIST,
-  STEP_PRESETS,
+  MAX_STEPS,
+  normalizeSteps,
   clamp,
   type KitId,
 } from "@/lib/types";
@@ -17,6 +18,8 @@ import { LevelMeter } from "./LevelMeter";
 interface TransportProps {
   isPlaying: boolean;
   onTogglePlay: () => void;
+  audioLoading?: boolean;
+  onAudioIntent?: () => void;
   bpm: number;
   onBpmChange: (bpm: number) => void;
   swing: number;
@@ -88,6 +91,8 @@ function BpmInput({
 export function Transport({
   isPlaying,
   onTogglePlay,
+  audioLoading = false,
+  onAudioIntent,
   bpm,
   onBpmChange,
   swing,
@@ -98,9 +103,12 @@ export function Transport({
   onKitChange,
   engineRef,
 }: TransportProps) {
-  const stepOptions = Array.from(new Set<number>([...STEP_PRESETS, steps])).sort(
-    (a, b) => a - b,
-  );
+  const [stepDraft, setStepDraft] = useState<string | null>(null);
+  const changeSteps = (value: number) => {
+    const next = normalizeSteps(value);
+    setStepDraft(null);
+    if (next !== steps) onStepsChange(next);
+  };
 
   return (
     <section className="transport card" aria-label="Transport">
@@ -109,7 +117,11 @@ export function Transport({
           type="button"
           className={`play-btn ${isPlaying ? "is-playing" : ""}`}
           onClick={onTogglePlay}
-          aria-label={isPlaying ? "Stop playback" : "Start playback"}
+          onPointerEnter={onAudioIntent}
+          onFocus={onAudioIntent}
+          disabled={audioLoading}
+          aria-busy={audioLoading}
+          aria-label={audioLoading ? "Starting playback" : isPlaying ? "Stop playback" : "Start playback"}
           aria-pressed={isPlaying}
         >
           <span className="play-btn-icon">
@@ -119,7 +131,7 @@ export function Transport({
               <Play size={15} fill="currentColor" strokeWidth={0} />
             )}
           </span>
-          <span className="play-btn-label">{isPlaying ? "STOP" : "PLAY"}</span>
+          <span className="play-btn-label">{audioLoading ? "WAIT" : isPlaying ? "STOP" : "PLAY"}</span>
           <kbd className="play-btn-kbd">space</kbd>
         </button>
         <LevelMeter engineRef={engineRef} active={isPlaying} />
@@ -159,17 +171,23 @@ export function Transport({
       <div className="ctl ctl-steps">
         <span className="ctl-label">STEPS</span>
         <div className="seg" role="group" aria-label="Step count">
-          {stepOptions.map((option) => (
-            <button
-              key={option}
-              type="button"
-              className={`seg-btn ${steps === option ? "is-active" : ""}`}
-              onClick={() => onStepsChange(option)}
-              aria-pressed={steps === option}
-            >
-              {option}
-            </button>
-          ))}
+          <button type="button" className="seg-btn" aria-label="Decrease steps"
+            disabled={steps <= 4} onClick={() => changeSteps(steps - 1)}>−</button>
+          <input className="step-count" aria-label="Steps" type="number" inputMode="numeric"
+            min={4} max={MAX_STEPS} step={1} value={stepDraft ?? steps}
+            onFocus={event => event.currentTarget.select()}
+            onChange={event => {
+              const { value, valueAsNumber, validity } = event.currentTarget;
+              setStepDraft(value);
+              if (value && validity.valid && valueAsNumber !== steps) onStepsChange(valueAsNumber);
+            }}
+            onBlur={event => changeSteps(event.currentTarget.value ? event.currentTarget.valueAsNumber : steps)}
+            onKeyDown={event => {
+              if (event.key === "Enter") event.currentTarget.blur();
+            }}
+          />
+          <button type="button" className="seg-btn" aria-label="Increase steps"
+            disabled={steps >= MAX_STEPS} onClick={() => changeSteps(steps + 1)}>+</button>
         </div>
       </div>
 

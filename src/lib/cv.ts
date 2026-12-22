@@ -70,7 +70,10 @@ export function loadOpenCV(): Promise<CvModule> {
     script.src = "/vendor/opencv.js";
     script.async = true;
     script.onload = () => void finish();
-    script.onerror = () => reject(new Error("Could not load OpenCV.js"));
+    script.onerror = () => {
+      script.remove();
+      reject(new Error("Could not load OpenCV.js"));
+    };
     document.head.appendChild(script);
   });
 
@@ -720,7 +723,7 @@ function rankGridCandidates(candidates: Candidate[], expectedSteps: number): Can
   // detector does not depend on the currently selected value.
   const stepOptions = Array.from(
     new Set(
-      [expectedSteps, 16, 32, 48, 64].map((value) =>
+      [expectedSteps, 8, 16, 32, 48, 64].map((value) =>
         Math.min(64, Math.max(4, Math.round(value / 4) * 4)),
       ),
     ),
@@ -783,7 +786,7 @@ function quadOverlapRatio(a: Quad, b: Quad): number {
 function multiGridAspectScore(aspect: number, expectedSteps: number): number {
   const options = Array.from(
     new Set(
-      [expectedSteps, 16, 32, 48, 64].map((value) =>
+      [expectedSteps, 8, 16, 32, 48, 64].map((value) =>
         Math.min(64, Math.max(4, Math.round(value / 4) * 4)),
       ),
     ),
@@ -832,7 +835,7 @@ export function detectGrids(
     minAreaRatio: 0.0025,
     maxAreaRatio: 0.42,
     minShortestSide: 32,
-    minAspect: 1.05,
+    minAspect: 0.88,
     maxAspect: 8.6,
     minCoverage: 0.78,
   });
@@ -879,6 +882,196 @@ export function detectGridQuad(
   expectedSteps = 16,
 ): Quad | null {
   return detectGrid(cv, canvas, expectedSteps)?.quad ?? null;
+}
+
+export interface GridColumnDetection {
+  /** Number of cell columns detected from the vertical grid lines (1..64). */
+  columns: number;
+  /** Strongest line response on the flat grid, used for confidence checks. */
+  peak: number;
+  scores: Array<{
+    columns: number;
+    score: number;
+    support: number;
+    coverage: number;
+  }>;
+}
+
+/**
+ * Counts the cell columns of an already located grid directly from the image.
+ *
+ * The quad is warped flat, then a robust vertical-line profile is sampled
+ * down the grid: for every x we measure how much darker a thin vertical strip
+ * is than the paper a few pixels to either side, taking the 30th percentile
+ * across rows so filled cells or shadows cannot fake a full-height line. A
+ * regular comb is then fitted over candidate counts 1..64 on a log-compressed
+ * profile, which keeps faint printed step lines on equal footing with bold
+ * every-four group lines. This is independent of the configured step count
+ * and works for arbitrary column counts (not only multiples of four).
+ */
+export function detectGridColumns(
+  cv: CvModule,
+  canvas: HTMLCanvasElement,
+  quad: Quad,
+  maxColumns = 64,
+): GridColumnDetection | null {
+  const [tl, tr, br, bl] = quad;
+  if (![tl, tr, br, bl].every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) {
+    return null;
+  }
+
+  const top = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+  const bottom = Math.hypot(br.x - bl.x, br.y - bl.y);
+  const left = Math.hypot(bl.x - tl.x, bl.y - tl.y);
+  const right = Math.hypot(br.x - tr.x, br.y - tr.y);
+  if (Math.min(top, bottom, left, right) < 30) return null;
+
+  const H = 480;
+  const aspect = ((top + bottom) / 2) / Math.max(1, (left + right) / 2);
+  const W = Math.min(3600, Math.max(80, Math.round(H * aspect)));
+
+  const src = cv.imread(canvas);
+  const srcQuad = cv.matFromArray(4, 1, cv.CV_32FC2, [
+    tl.x, tl.y, tr.x, tr.y, br.x, br.y, bl.x, bl.y,
+  ]);
+  const dstQuad = cv.matFromArray(4, 1, cv.CV_32FC2, [
+    0, 0, W, 0, W, H, 0, H,
+  ]);
+  const transform = cv.getPerspectiveTransform(srcQuad, dstQuad);
+  const warped = new cv.Mat();
+
+  try {
+    cv.warpPerspective(
+      src,
+      warped,
+      transform,
+      new cv.Size(W, H),
+      cv.INTER_LINEAR,
+      cv.BORDER_REPLICATE,
+    );
+    // Use the value (brightest RGB channel) rather than luminance. Dark ink and
+    // printed lines lower every channel, while pale coloured notebook ruling
+    // (blue, red) stays bright in at least one channel and fades out.
+    const rgba = warped.data as Uint8ClampedArray;
+    const pixels = new Uint8Array(W * H);
+    for (let i = 0, j = 0; i < pixels.length; i += 1, j += 4) {
+      pixels[i] = Math.max(rgba[j], rgba[j + 1], rgba[j + 2]);
+    }
+
+    // Light horizontal blur (1-2-1) so single-pixel noise does not read as ink.
+    const smooth = new Float32Array(W * H);
+    for (let y = 0; y < H; y += 1) {
+      const row = y * W;
+      for (let x = 0; x < W; x += 1) {
+        const a = pixels[row + Math.max(0, x - 1)];
+        const b = pixels[row + x];
+        const c = pixels[row + Math.min(W - 1, x + 1)];
+        smooth[row + x] = (a + 2 * b + c) / 4;
+      }
+    }
+
+    const d = Math.max(4, Math.round(H * 0.0125));
+    const profile = new Float32Array(W);
+    const columnSamples = new Uint8Array(H);
+    const sampleIndex = Math.max(0, Math.min(H - 1, Math.round(H * 0.3)));
+
+    for (let x = 0; x < W; x += 1) {
+      const xl = Math.max(0, x - d);
+      const xr = Math.min(W - 1, x + d);
+      for (let y = 0; y < H; y += 1) {
+        const row = y * W;
+        const value = (smooth[row + xl] + smooth[row + xr]) / 2 - smooth[row + x];
+        columnSamples[y] = value <= 0 ? 0 : value >= 255 ? 255 : value;
+      }
+      columnSamples.sort();
+      profile[x] = columnSamples[sampleIndex];
+    }
+
+    // Smooth the profile across a few pixels so a line is one peak, not a comb.
+    const smoothed = new Float32Array(W);
+    for (let x = 0; x < W; x += 1) {
+      let sum = 0;
+      let count = 0;
+      for (let dx = -2; dx <= 2; dx += 1) {
+        const xx = x + dx;
+        if (xx >= 0 && xx < W) {
+          sum += profile[xx];
+          count += 1;
+        }
+      }
+      smoothed[x] = sum / count;
+    }
+
+    const sorted = Float32Array.from(smoothed).sort();
+    const baseline = sorted[Math.floor(W * 0.2)] ?? 0;
+    const evidence = new Float32Array(W);
+    for (let x = 0; x < W; x += 1) {
+      // Ignore sub-pixel paper grain and compress very bold group lines.
+      evidence[x] = Math.log1p(Math.max(0, smoothed[x] - baseline - 1));
+    }
+
+    const margin = Math.max(6, Math.min(14, Math.round(W * 0.01)));
+    const x0 = margin;
+    const x1 = W - 1 - margin;
+    if (x1 <= x0) return { columns: 1, peak: 0, scores: [] };
+
+    let peak = 0;
+    let total = 0;
+    for (let x = x0; x <= x1; x += 1) {
+      if (evidence[x] > peak) peak = evidence[x];
+      total += evidence[x];
+    }
+    if (peak < 1.5 || total < 3) {
+      return { columns: 1, peak, scores: [] };
+    }
+
+    const scores: GridColumnDetection["scores"] = [];
+    const limit = Math.min(64, Math.max(1, Math.round(maxColumns)));
+    for (let columns = 1; columns <= limit; columns += 1) {
+      const cell = W / columns;
+      if (cell < 6) break;
+      let score = 0;
+      let support = 0;
+      let coverage = 0;
+      if (columns > 1) {
+        const tolerance = Math.max(3, Math.min(cell * 0.27, 16));
+        let explained = 0;
+        for (let k = 1; k < columns; k += 1) {
+          const center = k * cell;
+          const from = Math.max(x0, Math.floor(center - tolerance));
+          const to = Math.min(x1, Math.ceil(center + tolerance));
+          let best = 0;
+          for (let x = from; x <= to; x += 1) {
+            if (evidence[x] > best) best = evidence[x];
+            explained += evidence[x];
+          }
+          support += best;
+        }
+        support /= columns - 1;
+        coverage = total > 0 ? explained / total : 0;
+        score =
+          Math.pow(Math.max(0, coverage), 2) *
+          Math.sqrt(Math.max(0, support)) *
+          (1 - 0.25 / Math.sqrt(columns));
+      }
+      scores.push({ columns, score, support, coverage });
+    }
+
+    scores.sort((a, b) => b.score - a.score);
+    return {
+      columns: scores[0]?.columns ?? 1,
+      peak,
+      scores,
+    };
+  } catch {
+    return null;
+  } finally {
+    src.delete();
+    srcQuad.delete();
+    dstQuad.delete();
+    transform.delete();
+    warped.delete();
+  }
 }
 
 export interface ExtractionResult {
@@ -1113,4 +1306,84 @@ export function gridStats(result: ExtractionResult): { active: number; threshold
 
 export function quadMedianY(quad: Quad): number {
   return median(quad.map((p) => p.y));
+}
+
+// On notebook paper the frame can be much darker than the ruling. Measure
+// horizontal ink spans inside it to estimate the pitch of filled squares.
+export function drawnSteps(cv: CvModule, canvas: HTMLCanvasElement, quad: Quad) {
+  const { width, height } = quadSides(quad);
+  const detected = detectGridColumns(cv, canvas, quad);
+  const best = detected?.scores[0];
+  if (best && best.columns >= 4 && best.coverage > 0.65 && best.support > 2.5)
+    return best.columns;
+  const { x0, y0, x1, y1 } = quadBounds(quad);
+  const pixels = canvas.getContext("2d")?.getImageData(x0, y0, x1-x0, y1-y0);
+  if (!pixels) return null;
+  const spans: number[] = [];
+  const [tl,tr,br,bl] = quad;
+  for (let y = 0.06; y < 0.95; y += 0.01) {
+    const line: number[] = [];
+    for (let x = 0; x < width; x++) {
+      const point = (key: "x" | "y") =>
+        (1-y)*(tl[key]+(tr[key]-tl[key])*x/width)+y*(bl[key]+(br[key]-bl[key])*x/width);
+      const offset = Math.floor(point("y")-y0)*pixels.width + Math.floor(point("x")-x0);
+      line.push(pixels.data[offset*4+1]);
+    }
+    const paper = [...line].sort((a,b)=>a-b)[Math.floor(width*0.8)];
+    let start = -1, last = -1;
+    for (let i=0; i<=line.length; i++) {
+      if (line[i] < paper*0.78) {
+        if (start < 0) start=i;
+        last=i;
+      } else if (start >= 0 && (i-last > 4 || i===line.length)) {
+        const span=last-start+1;
+        if (span > Math.max(6,height/13) && span < width/3) spans.push(span);
+        start=-1;
+      }
+    }
+  }
+  if (spans.length < 10) return null;
+  const pitch=median(spans);
+  const estimate=width/pitch;
+  const nearest=Math.round(estimate/4)*4;
+  return Math.min(64,Math.max(4,Math.abs(estimate-nearest)<1 ? nearest : Math.round(estimate)));
+}
+
+export function drawnRows(quad: Quad, steps: number) {
+  const { width, height } = quadSides(quad);
+  return Math.max(1, Math.min(8, Math.round(height * steps / width)));
+}
+
+// A pen stroke often sticks out past a corner. Fit each vertical edge to
+// the continuous ink between corners, ignoring isolated filled cells.
+export function refineFrame(canvas: HTMLCanvasElement, quad: Quad): Quad {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return quad;
+  const { width, height } = quadSides(quad);
+  const radius = Math.min(24, Math.round(Math.min(width, height) * 0.16));
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const result = quad.map(p => ({ ...p })) as Quad;
+  for (const [a,b] of [[0,3],[1,2]]) {
+    let high = 0;
+    for (let u=-radius; u<=radius; u++) {
+      for (let v=-radius; v<=radius; v++) {
+        let score = -(Math.abs(u)+Math.abs(v))*0.15;
+        for (let i=4; i<47; i++) {
+          const t=i/50;
+          const x=Math.round((quad[a].x+u)*(1-t)+(quad[b].x+v)*t);
+          const y=Math.round(quad[a].y*(1-t)+quad[b].y*t);
+          if (x<5 || x>=canvas.width-5) continue;
+          const k=4*(y*canvas.width+x)+1;
+          const contrast=(image.data[k-20]+image.data[k+20])/2-image.data[k];
+          score+=Math.min(1,Math.max(0,contrast/45));
+        }
+        if (score>high && score>10) {
+          high=score;
+          result[a].x=quad[a].x+u;
+          result[b].x=quad[b].x+v;
+        }
+      }
+    }
+  }
+  return result;
 }
