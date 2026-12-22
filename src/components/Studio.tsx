@@ -9,7 +9,7 @@ import {
   Printer,
 } from "lucide-react";
 import type { DrumEngine, EngineData, EngineSongSection } from "@/lib/audio";
-import { createStarterGroove, isUserDraft, preserveLiveDraft, preserveSongDraft } from "@/lib/grooves";
+import { createStarterGroove, preserveLiveDraft, preserveSongDraft } from "@/lib/grooves";
 import {
   applyScanToPage,
   createSeedPage,
@@ -52,6 +52,7 @@ const ScannerModal = dynamic(() => import("./scanner/ScannerModal").then(mod => 
 const InfoModal = dynamic(() => import("./InfoModal").then(mod => mod.InfoModal));
 
 const STORAGE_KEY = "papersynth.studio.v1";
+const SKIN_KEY = "papersynth.knob-skin.v1";
 
 const SCAN_ART_ROWS: number[][] = [
   [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0],
@@ -68,6 +69,7 @@ export function Studio() {
   const [page, setPage] = useState<Page>(() => createSeedPage());
   const [mode, setMode] = useState<StudioMode>("live");
   const [song, setSong] = useState<Song>(() => createSeedSong());
+  const [silver, setSilver] = useState(true);
   const [hydrated, setHydrated] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [startingAudio, setStartingAudio] = useState(false);
@@ -92,21 +94,24 @@ export function Studio() {
     toastTimerRef.current = setTimeout(() => setToast(null), 3200);
   }, []);
 
-  // New visits get a fresh, musical starter; previous drafts are preserved.
+  // Restore both modes, including untouched random starters.
   useEffect(() => {
     let restoredPage: Page | null = null;
     let restoredSong: Song | null = null;
-    let retainPage = false;
-    let retainSong = false;
+    let restoredMode: StudioMode = "live";
+    let restoredSection: string | undefined;
     const restoredMutes = emptyMutes();
     try {
+      setSilver(window.localStorage.getItem(SKIN_KEY) !== "classic");
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as {
-          page?: unknown; mutes?: Record<string, unknown>; song?: unknown;
+          mode?: unknown; selectedSection?: unknown; page?: unknown; mutes?: Record<string, unknown>; song?: unknown;
         };
         restoredPage = sanitizeStoredPage(parsed?.page);
         restoredSong = sanitizeStoredSong(parsed?.song);
+        if (parsed?.mode === "song" && restoredSong) restoredMode = "song";
+        if (typeof parsed?.selectedSection === "string") restoredSection = parsed.selectedSection;
         if (parsed?.mutes && typeof parsed.mutes === "object") {
           for (const id of TRACK_IDS) restoredMutes[id] = parsed.mutes[id] === true;
         }
@@ -114,23 +119,12 @@ export function Studio() {
     } catch {
       // Corrupted or unavailable storage must not break the studio.
     }
-    const fresh = createStarterGroove([restoredPage?.title ?? "", restoredSong?.title ?? ""]);
-    if (restoredPage && isUserDraft(restoredPage)) {
-      try { preserveLiveDraft(window.localStorage, restoredPage, restoredMutes); }
-      catch { retainPage = true; } // Never discard edits if storage is unavailable.
-    }
-    const nextPage = retainPage && restoredPage ? restoredPage : fresh.page;
-    if (retainPage) setMutes(restoredMutes);
-    if (restoredSong && isUserDraft(restoredSong)) {
-      try { preserveSongDraft(window.localStorage, restoredPage ?? fresh.page, restoredSong, restoredMutes); }
-      catch { retainSong = true; } // Never discard a song if local storage is full or unavailable.
-    }
-    const nextSong = retainSong && restoredSong ? restoredSong : fresh.song;
-    setPage(nextPage);
-    setSong(nextSong);
-    setSelectedSection(nextSong.arrangement[0] ?? nextSong.sections[0]?.letter ?? "1");
-    // LIVE always opens first; SONG also starts fresh, with the old draft in Collection.
-    setMode("live");
+    if (restoredPage) setPage(restoredPage);
+    if (restoredSong) setSong(restoredSong);
+    setMutes(restoredMutes);
+    setSelectedSection(restoredSong?.sections.find(s => s.letter === restoredSection)?.letter
+      ?? restoredSong?.arrangement[0] ?? restoredSong?.sections[0]?.letter ?? "1");
+    setMode(restoredMode);
     setHydrated(true);
   }, []);
 
@@ -141,7 +135,7 @@ export function Studio() {
       try {
         window.localStorage.setItem(
           STORAGE_KEY,
-          JSON.stringify({ page, mutes, mode, song }),
+          JSON.stringify({ page, mutes, mode, song, selectedSection }),
         );
       } catch {
         // Storage can be full or disabled; the app still works for this session.
@@ -150,7 +144,7 @@ export function Studio() {
     const timer = setTimeout(persist, 180);
     window.addEventListener("pagehide", persist);
     return () => { clearTimeout(timer); window.removeEventListener("pagehide", persist); };
-  }, [page, mutes, mode, song, hydrated]);
+  }, [page, mutes, mode, song, selectedSection, hydrated]);
 
   const songSequence = useMemo<EngineSongSection[] | null>(() => {
     if (mode !== "song") return null;
@@ -545,7 +539,7 @@ export function Studio() {
     } else {
       setPage(fresh.page);
     }
-    showToast(`Random ${mode === "song" ? "song" : "beat"}: ${fresh.page.title}`);
+    showToast(`Random ${mode === "song" ? "song" : "beat"}: ${mode === "song" ? fresh.song.title : fresh.page.title}`);
   }, [mode, page, song, mutes, showToast, stopAudio]);
 
   const selectedSectionData =
@@ -586,11 +580,11 @@ export function Studio() {
   const kit = KITS[displayPage.kit];
 
   return (
-    <div className="app">
+    <div className="app" data-knob-skin={silver ? "silver" : "classic"}>
       <header className="topbar">
-        <a className="brand" href="#top" aria-label="paper synth. — back to top">
-          <Logo size={31} className="brand-logo" />
-          <span className="brand-name">paper synth.</span>
+        <a className="brand" href="#top" aria-label="neon tibet — back to top">
+          <Logo className="brand-name" />
+          <span className={`brand-led${isPlaying ? " is-lit" : ""}`} aria-hidden="true" />
         </a>
 
         <nav className="topbar-nav" aria-label="Main navigation">
@@ -609,12 +603,12 @@ export function Studio() {
       <main className="shell" id="top">
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-copy">
-            <h1 id="hero-title">paper <mark>synth.</mark></h1>
-            <p className="byline"><em>An instrument by Neon Tibet</em></p>
+            <h1 id="hero-title">paper <mark>synth</mark></h1>
+            <p className="byline"><em>Fill in squares on graph paper, scan the page, and hear your rhythm come to life as a loop.</em></p>
           </div>
           <Signal engineRef={engineRef} active={isPlaying} />
           <div className="hero-side">
-            <p>Draw a rhythm on paper. Scan it to hear the beat.</p>
+            <p>Edit your beat and export it as WAV or MIDI.</p>
             <div className="hero-actions">
               <button
                 type="button"
@@ -734,7 +728,7 @@ export function Studio() {
 
             <section className="flow-card card" aria-label="How it works">
               <div className="flow-head">
-                <h2 className="eyebrow">Free online drum machine</h2>
+                <h2 className="eyebrow">Free online beat generator</h2>
                 <span className="flow-hand" aria-hidden="true">
                   paper → scanner → beat
                 </span>
@@ -743,8 +737,8 @@ export function Studio() {
                 <li>
                   <b>01</b>
                   <div>
-                    <strong>Scan a hand-drawn beat</strong>
-                    <span>Fill in a grid on paper. Use Scan a page to take a photo or upload one. Check the tempo and steps before you play.</span>
+                    <strong>Generate a beat or scan a drawing</strong>
+                    <span>Press Random in Live for a drum pattern or in Song for a full arrangement. To play a hand-drawn beat, choose Scan a page.</span>
                   </div>
                 </li>
                 <li>
@@ -757,8 +751,8 @@ export function Studio() {
                 <li>
                   <b>03</b>
                   <div>
-                    <strong>Export WAV or MIDI</strong>
-                    <span>Download a stereo WAV loop with effects or a MIDI file with editable notes. In Song mode, export the full arrangement or one pattern.</span>
+                    <strong>Export your beat as MIDI or WAV</strong>
+                    <span>Open Export and choose MIDI to download editable drum notes (.mid) or WAV for stereo audio with effects. In Song, choose one pattern or the whole song.</span>
                   </div>
                 </li>
               </ol>
@@ -767,6 +761,15 @@ export function Studio() {
 
           <aside className="rail" aria-label="Sound and scanner">
             <SoundPanel
+              silver={silver}
+              onSkinChange={useSilver => {
+                setSilver(useSilver);
+                try {
+                  window.localStorage.setItem(SKIN_KEY, useSilver ? "silver" : "classic");
+                } catch {
+                  // The selected finish still applies for this session.
+                }
+              }}
               trackId={selectedTrack}
               settings={selectedSettings}
               trackDefault={defaultSettings[selectedTrack]}
@@ -845,10 +848,9 @@ export function Studio() {
 
         <footer className="site-foot">
           <div className="foot-brand">
-            <Logo size={18} />
-            <span>paper synth.</span>
+            <Logo />
           </div>
-          <p>An instrument by Neon Tibet</p>
+          <p>Paper synth</p>
           <div className="foot-links">
             <a href={instagram} aria-label="Instagram @petya_dorozhkin" title="@petya_dorozhkin"
               target="_blank" rel="noopener noreferrer" className="instagram-link">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
-export const origin = (process.env.NEXT_PUBLIC_SITE_URL || "https://paper-synth.nicekestrel128.chatgpt.site").replace(/\/$/, "");
+export const origin = (process.env.NEXT_PUBLIC_SITE_URL || "https://paper-synth.pages.dev").replace(/\/$/, "");
 export const withBasePath = (path: string) => basePath + path;
 export const instagram = "https://www.instagram.com/petya_dorozhkin/";
 
@@ -12,7 +12,7 @@ export function pageMetadata(path: string, title: string, description: string): 
     alternates: { canonical: origin + path },
     openGraph: {
       type: "website",
-      siteName: "Paper Synth",
+      siteName: "Neon Tibet",
       locale: path === "/ru/" ? "ru_RU" : "en_US",
       url: origin + path,
       title,

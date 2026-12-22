@@ -106,10 +106,10 @@ export const Sequencer = memo(function Sequencer({
           if (container && container.scrollWidth > container.clientWidth + 4) {
             const groupLeft = positions[group * 4];
             const groupRight = positions[Math.min(group * 4 + 4, positions.length - 1)];
-            const viewLeft = container.scrollLeft + 128;
+            const viewLeft = container.scrollLeft + positions[0];
             const viewRight = container.scrollLeft + container.clientWidth;
             if (groupLeft < viewLeft || groupRight > viewRight) {
-              container.scrollTo({ left: Math.max(0, groupLeft - 146), behavior: group === 0 || reduced.matches ? "instant" : "smooth" });
+              container.scrollTo({ left: Math.max(0, groupLeft - positions[0]), behavior: group === 0 || reduced.matches ? "instant" : "smooth" });
             }
           }
         }
@@ -123,8 +123,11 @@ export const Sequencer = memo(function Sequencer({
   }, [isPlaying, engineRef]);
 
   const innerStyle = {
-    "--groups": groups,
-    minWidth: compact ? `${128 + groups * 100 + (groups - 1) * 9 + 40}px` : undefined,
+    "--group-widths": Array.from({ length: groups }, (_, index) =>
+      `minmax(0, ${Math.min(4, steps - index * 4)}fr)`).join(" "),
+    "--last-count": steps % 4 || 4,
+    "--mobile-width": `${84 + steps * 25 + (groups - 1) * 6}px`,
+    "--desktop-width": compact ? `${128 + steps * 25 + (groups - 1) * 9 + 40}px` : undefined,
   } as CSSProperties;
 
   return (
@@ -191,7 +194,7 @@ export const Sequencer = memo(function Sequencer({
                 >
                   {Array.from({ length: 4 }).map((_, offset) => {
                     const step = group * 4 + offset;
-                    if (step >= steps) return <span key={step} />;
+                    if (step >= steps) return null;
                     return (
                       <span
                         key={step}
@@ -228,6 +231,9 @@ export const Sequencer = memo(function Sequencer({
                     <span className="row-num">{pad2(trackIndex + 1)}</span>
                     <span className="row-text">
                       <span className="row-name">{track.name}</span>
+                      <span className="row-name row-short" aria-hidden="true">
+                        {track.id === "dust" ? "FX" : track.name.slice(0, 2)}
+                      </span>
                       <span className="row-sound">{track.sound}</span>
                     </span>
                   </button>
@@ -248,7 +254,7 @@ export const Sequencer = memo(function Sequencer({
                     <div className="step-group" key={group}>
                       {Array.from({ length: 4 }).map((_, offset) => {
                         const step = group * 4 + offset;
-                        if (step >= steps) return <span key={step} />;
+                        if (step >= steps) return null;
                         const active = Boolean(page.pattern[track.id][step]);
                         return (
                           <button

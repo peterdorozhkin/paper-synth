@@ -1,12 +1,10 @@
-# paper synth.
+# neon tibet
 
-*An instrument by Neon Tibet*
+*Paper drum machine*
 
-[Открыть Paper Synth](https://paper-synth.nicekestrel128.chatgpt.site/) · [Инструкция](https://paper-synth.nicekestrel128.chatgpt.site/ru/)
+[Открыть Neon Tibet](https://paper-synth.pages.dev/) · [Шаблон для печати](https://paper-synth.pages.dev/template/)
 
 Бумажная драм-машина: вы рисуете паттерн в клеточках тетради, подписываете сверху конфиг (`BPM`, `SWING`, `STEPS`, `PATCH`), а камера превращает страницу в звучащий бит. Всё работает в браузере — без бэкенда и плагинов.
-
-**Публичный сайт:** [Paper Synth](https://peterdorozhkin.github.io/paper-synth/).
 
 ## Что умеет
 
@@ -45,7 +43,7 @@ npm run build
 npm run start
 ```
 
-Статическая сборка для публикации в каталоге `out/` на macOS и Linux — `PAPER_STATIC=1 npm run build -- --webpack`. Канонический адрес и ссылки карты сайта задаются через `NEXT_PUBLIC_SITE_URL`. Для GitHub Pages используйте `npm run build:pages` (публикуется содержимое `out/` с файлом `.nojekyll` в ветке `gh-pages`).
+Статическая сборка для публикации в каталоге `out/` на macOS и Linux — `PAPER_STATIC=1 npm run build -- --webpack`. Канонический адрес по умолчанию: `https://paper-synth.pages.dev`. Для отдельной сборки его можно переопределить через `NEXT_PUBLIC_SITE_URL`. Для зеркала GitHub Pages используйте `npm run build:pages`. Коллекции и черновики хранятся отдельно в браузере для каждого адреса.
 
 Проверка типов и линтера:
 

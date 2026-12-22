@@ -53,8 +53,7 @@ export function TemplateSheet() {
       <article className="sheet" data-steps={steps} style={style} aria-label="Page template">
         <header className="sheet-topline">
           <div className="sheet-brand">
-            <Logo size={19} />
-            <b>paper synth.</b>
+            <b><Logo /></b>
             <span>paper drum machine</span>
           </div>
           <span className="sheet-serial">SHEET 01 · {steps} STEPS</span>

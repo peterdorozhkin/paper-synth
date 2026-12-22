@@ -15,6 +15,11 @@ const cases = [
   ['SONG: 122821123\nBPM: 120', '122821123', 120],
   ['SONG: 123\nBPM: 1100', '123', undefined],
 ];
+const sheet = parseSongText('TITLE: FIRST SONG\nBPM: 116\nSONG: 11211');
+assert.equal(sheet.title, 'FIRST SONG');
+assert.equal(sheet.arrangement.join(''), '11211');
+assert.deepEqual(sheet.fields, { bpm: 116 });
+assert.equal(parseSongText('TITLE: NIGHT SONG SONG: 121').title, 'NIGHT SONG');
 for (const [source, order, bpm] of cases) {
   const result = parseSongText(source);
   assert.equal(result.arrangement.join(''), order, source);

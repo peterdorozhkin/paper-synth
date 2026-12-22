@@ -366,7 +366,7 @@ export interface SongOcrResult extends SongParse {
 export function parseSongText(engineText: string): SongParse {
   // Keep the labels and their values together even if OCR inserts a line break.
   const order = /\b[S5]\s*[O0]\s*[NMW]\s*[G6E]\s*[:.=\-]?\s*((?:[0-9Il|!Z]+)(?:[ \t,.-]+[0-9Il|!Z]+)*)(?![a-z0-9])/gi;
-  const titles = /\b(?:T[I1]TLE|NAME|TRACK)\s*[:.=\-]?\s*([^\r\n]*?)(?=\s+\b(?:[B8]\s*P\s*[MN]|TEMPO|SWING|STEPS|PATCH|[S5]\s*[O0]\s*[NMW]\s*[G6E])\s*[:.=\-]?|\r?\n|$)/gi;
+  const titles = /\b(?:T[I1]TLE|NAME|TRACK)\s*[:.=\-]?\s*([^\r\n]*?)(?=\s+\b(?:[B8]\s*P\s*[MN]|TEMPO|SWING|STEPS|PATCH|[S5]\s*[O0]\s*[NMW]\s*[G6E](?=[ \t]*[:.=\-]?[ \t]*[0-9Il|!Z]))\s*[:.=\-]?|\r?\n|$)/gi;
   const title = Array.from(engineText.matchAll(titles), m => m[1].trim().replace(/[^a-zа-яё0-9]+$/i, "").slice(0, 34)).find(Boolean) || null;
   const arrangements = Array.from(engineText.matchAll(order), m => m[1]
     .replace(/[Il|!]/gi, "1").replace(/Z/gi, "2")
@@ -436,7 +436,9 @@ export async function recognizeSongFromPage(
         }
       }
       if (parsed.title && score > (quality.title ?? -1)) {
-        best.title = parsed.title;
+        // Tesseract can read the capital pair NG as “we” on graph paper.
+        // Only repair a mixed-case suffix after an all-caps word.
+        best.title = parsed.title.replace(/(\b[A-Z]{2,} +)Sowe$/, "$1SONG");
         quality.title = score;
       }
       if (parsed.arrangement.length) {
@@ -485,6 +487,13 @@ export async function recognizeSongFromPage(
     if (!complete()) {
       // Lighting gradients and faint ruled paper can obscure the handwritten labels.
       const page = inkPage(canvas);
+      if (top > 50 && !best.fields.bpm) {
+        // Read the header at two aspect ratios for narrow handwritten digits.
+        for (const stretch of [0.85, 1.5, 1]) {
+          await runAttempt(crop(page, 0, 0, canvas.width, top - 4, 0.45, stretch), "6", 22);
+          if (best.fields.bpm && (configOnly || best.title)) break;
+        }
+      }
       for (const [x, y, w, h] of regions) {
         await runAttempt(crop(page, x, y, w, h, Math.min(1.3, 1600 / Math.max(w, h))), "6", 8);
         if (complete()) break;

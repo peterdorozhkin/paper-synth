@@ -332,8 +332,6 @@ export function ScannerModal({
     setFileError(null);
     try {
       const name = songMode ? "/demo-song" : "/demo-page";
-      // Static exports include a pixel-identical lossless WebP, much smaller
-      // on weak connections; PNG remains the printable/downloadable original.
       const img = process.env.NODE_ENV === "production"
         ? await loadImageElement(withBasePath(`${name}.webp`)).catch(() => loadImageElement(withBasePath(`${name}.png`)))
         : await loadImageElement(withBasePath(`${name}.png`));
@@ -763,8 +761,7 @@ export function ScannerModal({
     <div className="scan-modal" role="dialog" aria-modal="true" aria-label="Page scanner">
       <header className="scan-head">
         <div className="scan-brand">
-          <Logo size={22} />
-          <span className="scan-brand-name">paper synth.</span>
+          <Logo className="scan-brand-name" />
           <span className="scan-brand-sep">/</span>
           <span className="scan-brand-page">page scanner</span>
         </div>

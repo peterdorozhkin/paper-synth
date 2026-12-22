@@ -5,6 +5,8 @@ import { TRACKS, type TrackId, type TrackSettings } from "@/lib/types";
 import { Knob } from "./Knob";
 
 interface SoundPanelProps {
+  silver: boolean;
+  onSkinChange: (silver: boolean) => void;
   trackId: TrackId;
   settings: TrackSettings;
   trackDefault: TrackSettings;
@@ -30,6 +32,8 @@ function differs(a: number, b: number): boolean {
 }
 
 export function SoundPanel({
+  silver,
+  onSkinChange,
   trackId,
   settings,
   trackDefault,
@@ -169,6 +173,26 @@ export function SoundPanel({
           <span>dry</span>
           <span>{masterEdited ? "hand-tuned" : "at patch default"}</span>
           <span>spacious</span>
+        </div>
+      </div>
+      <div className="card-head knob-skin">
+        <span className="eyebrow">KNOBS</span>
+        <div className="seg" role="group" aria-label="Knob finish">
+          {["Default", "Midnight"].map(finish => {
+            const isSilver = finish === "Default";
+            const selected = silver === isSilver;
+            return (
+              <button
+                key={finish}
+                type="button"
+                className={`seg-btn ${selected ? "is-active" : ""}`}
+                aria-pressed={selected}
+                onClick={() => onSkinChange(isSilver)}
+              >
+                {finish}
+              </button>
+            );
+          })}
         </div>
       </div>
     </aside>

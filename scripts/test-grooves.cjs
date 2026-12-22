@@ -13,20 +13,29 @@ const rng = (state) => () => {
   state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
   return state / 4294967296;
 };
+const songNames = new Set();
 const names = new Set(), fingerprints = new Set(), arrangements = new Set();
+const lengths = new Set();
 let prev;
 for (let i = 0; i < 500; i++) {
   const { page, song } = createStarterGroove(prev, rng(i * 1237 + 7), 1000 + i);
-  assert.notEqual(page.title, prev);
-  prev = page.title;
+  assert.notEqual(page.title, prev?.[0]);
+  assert.notEqual(song.title, prev?.[1]);
+  assert.notEqual(page.title, song.title);
+  assert.equal(sanitizeStoredPage(page).title, page.title);
+  assert.equal(sanitizeStoredSong(song).title, song.title);
+  prev = [page.title, song.title];
+  songNames.add(song.title);
   names.add(page.title);
   fingerprints.add(JSON.stringify(page.pattern));
   assert.ok(page.pattern.dust.every(hit => !hit));
   assert.ok(song.sections.every(section => section.pattern.dust.every(hit => !hit)));
   assert.ok(page.bpm >= 50 && page.bpm <= 180);
   assert.ok(page.swing >= 50 && page.swing <= 75);
-  assert.ok([16,32].includes(page.steps));
-  assert.ok(countActive(page.pattern,page.steps) >= 8);
+  lengths.add(page.steps);
+  assert.equal(song.steps, page.steps);
+  assert.ok(song.sections.every(s => s.steps === page.steps));
+  assert.ok(countActive(page.pattern,page.steps) >= Math.min(8, page.steps * .75));
   for (const track of TRACK_IDS) {
     assert.equal(page.pattern[track].length,64);
     assert.ok(page.pattern[track].slice(page.steps).every(hit => !hit));
@@ -49,10 +58,11 @@ for (let i = 0; i < 500; i++) {
   assert.equal(isUserDraft(sanitizeStoredPage({...page, updatedAt:page.createdAt+1})), true);
 }
 assert.equal(isUserDraft(createSeedPage()), false);
-assert.equal(names.size,6);
+assert.deepEqual(lengths, new Set([8,16,32]));
+assert.ok(names.size > 200 && songNames.size > 200);
 assert.ok(fingerprints.size > 450);
 assert.ok(arrangements.size >= 4);
-console.log(`Passed: 500 fresh grooves, ${names.size} families, ${fingerprints.size} unique patterns; drafts survive storage.`);
+console.log(`Passed: 500 fresh grooves, ${names.size} pattern titles, ${songNames.size} song titles, ${fingerprints.size} unique patterns; drafts survive storage.`);
 const { preserveLiveDraft, readPreviousLiveDraft } = require('../src/lib/grooves.ts');
 const storage = new Map();
 const mockStorage={setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k)??null};
