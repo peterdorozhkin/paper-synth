@@ -1,0 +1,192 @@
+export type TrackId =
+  | "kick"
+  | "snare"
+  | "clap"
+  | "hat"
+  | "open"
+  | "rim"
+  | "tom"
+  | "dust";
+
+export type KitId = "dust" | "glass" | "rain";
+
+export type PageSource = "seed" | "scan" | "manual";
+
+export interface TrackDef {
+  id: TrackId;
+  name: string;
+  sound: string;
+  ru: string;
+  hint: string;
+}
+
+export interface KitDef {
+  id: KitId;
+  letter: "A" | "B" | "C";
+  name: string;
+  desc: string;
+  bpm: number;
+  swing: number;
+  drive: number;
+  space: number;
+}
+
+export interface TrackSettings {
+  /** 0..1 */
+  level: number;
+  /** -1..1, mapped to ±7 semitones */
+  tune: number;
+  /** -1..1, mapped to 0.5x..2x decay */
+  decay: number;
+  /** -1..1 */
+  pan: number;
+}
+
+export type TrackSettingsMap = Record<TrackId, TrackSettings>;
+export type Pattern = Record<TrackId, boolean[]>;
+export type MuteMap = Record<TrackId, boolean>;
+
+export interface Page {
+  id: string;
+  number: number;
+  title: string;
+  bpm: number;
+  swing: number;
+  steps: number;
+  kit: KitId;
+  pattern: Pattern;
+  trackSettings: TrackSettingsMap;
+  drive: number;
+  space: number;
+  source: PageSource;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ScanConfig {
+  bpm: number;
+  swing: number;
+  steps: number;
+  kit: KitId;
+}
+
+export type StudioMode = "live" | "song";
+
+/** One lettered pattern inside a scanned song page. */
+export interface SongSection {
+  letter: string;
+  pattern: Pattern;
+  steps: number;
+}
+
+/**
+ * A song made of lettered patterns (A, B, C …) plus an arrangement that says
+ * in which order the patterns play. Patterns are assigned top-to-bottom on the
+ * scanned page, exactly like the handwritten example.
+ */
+export interface Song {
+  id: string;
+  title: string;
+  bpm: number;
+  swing: number;
+  steps: number;
+  kit: KitId;
+  sections: SongSection[];
+  arrangement: string[];
+  source: PageSource;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Scanner payload for a multi-pattern song page. */
+export interface ScanSong {
+  title: string;
+  config: ScanConfig;
+  sections: SongSection[];
+  arrangement: string[];
+}
+
+export const SONG_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+export function letterForIndex(index: number): string {
+  return SONG_LETTERS[index] ?? SONG_LETTERS[SONG_LETTERS.length - 1];
+}
+
+export const MAX_STEPS = 64;
+export const ROWS = 8;
+export const BPM_MIN = 50;
+export const BPM_MAX = 180;
+export const SWING_MIN = 50;
+export const SWING_MAX = 75;
+
+/** Step counts offered as one-tap presets in the transport. */
+export const STEP_PRESETS = [16, 32, 48, 64] as const;
+
+export const TRACKS: TrackDef[] = [
+  { id: "kick", name: "KICK", sound: "SUB", ru: "Бочка", hint: "Тёплый саб с коротким кликом" },
+  { id: "snare", name: "SNARE", sound: "DUST", ru: "Малый", hint: "Пыльный снейр с телом" },
+  { id: "clap", name: "CLAP", sound: "RAIN", ru: "Хлопок", hint: "Серия хлопков с дождливым хвостом" },
+  { id: "hat", name: "HAT", sound: "TICK", ru: "Хэт", hint: "Металлический закрытый хэт" },
+  { id: "open", name: "OPEN", sound: "AIR", ru: "Открытый хэт", hint: "Воздушный открытый хэт" },
+  { id: "rim", name: "RIM", sound: "GLASS", ru: "Римшот", hint: "Стеклянный FM-щелчок" },
+  { id: "tom", name: "TOM", sound: "BONE", ru: "Том", hint: "Костяной том с падением высоты" },
+  { id: "dust", name: "DUST", sound: "TAPE", ru: "Текстура", hint: "Плёночный шум, реверс-свелл и треск" },
+];
+
+export const TRACK_IDS: TrackId[] = TRACKS.map((track) => track.id);
+
+export const KITS: Record<KitId, KitDef> = {
+  dust: {
+    id: "dust",
+    letter: "A",
+    name: "DUST",
+    desc: "Тёплый саб, зерно, 2-step",
+    bpm: 92,
+    swing: 56,
+    drive: 0.18,
+    space: 0.56,
+  },
+  glass: {
+    id: "glass",
+    letter: "B",
+    name: "GLASS",
+    desc: "Колкий металл, воздух, ломаный ритм",
+    bpm: 118,
+    swing: 54,
+    drive: 0.28,
+    space: 0.42,
+  },
+  rain: {
+    id: "rain",
+    letter: "C",
+    name: "RAIN",
+    desc: "Мягкая атака, длинный тёмный хвост",
+    bpm: 76,
+    swing: 60,
+    drive: 0.12,
+    space: 0.72,
+  },
+};
+
+export const KIT_LIST: KitDef[] = [KITS.dust, KITS.glass, KITS.rain];
+
+export function kitFromLetter(letter: string): KitId | null {
+  const normalized = letter.trim().toUpperCase();
+  if (normalized === "A") return "dust";
+  if (normalized === "B") return "glass";
+  if (normalized === "C") return "rain";
+  return null;
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+export function normalizeSteps(value: number): number {
+  const stepped = Math.round(value / 4) * 4;
+  return clamp(stepped, 4, MAX_STEPS);
+}
+
+export function pad2(value: number): string {
+  return String(Math.max(0, Math.floor(value))).padStart(2, "0");
+}

@@ -1,36 +1,97 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# paper synth
 
-## Getting Started
+Бумажная драм-машина: вы рисуете паттерн в клеточках тетради, подписываете сверху конфиг (`BPM`, `SWING`, `STEPS`, `PATCH`), а камера превращает страницу в звучащий бит. Всё работает в браузере — без бэкенда, MIDI и плагинов.
 
-First, run the development server:
+## Что умеет
+
+- **Сканер страницы.** Живая камера или загруженное фото. OpenCV находит сетку 8 × N, выравнивает перспективу и считает закрашенные клетки; Tesseract читает рукописный конфиг. Углы сетки можно перетаскивать, поля конфига — править вручную.
+- **Одна страница = один бит.** Применённый скан заменяет текущую страницу: паттерн, BPM, свинг, количество шагов (4–64, кратно 4) и патч.
+- **Секвенсор.** 8 голосов: `KICK`, `SNARE`, `CLAP`, `HAT`, `OPEN`, `RIM`, `TOM`, `DUST`. Клик по клетке включает шаг, клик по названию голоса — прослушивает его, `M` — заглушить. Пробел запускает и останавливает плеер.
+- **Живой синтез.** Весь звук собирается в Web Audio: осцилляторы, шумовые буферы, свёрточный реверб, дилей, драйв и компрессор. Три характера:
+  - `A · DUST` — тёплый саб, зерно, 2-step;
+  - `B · GLASS` — колкий металл, воздух, ломаный ритм;
+  - `C · RAIN` — мягкая атака, длинный тёмный хвост.
+- **Панель звука.** Для каждого голоса — уровень, тюн, декей и панорама; на общем шине — `DRIVE` и `SPACE`. Всё сохраняется в `localStorage`.
+- **Шаблон для печати.** Страница `/template` с сеткой 8 × 16 или 8 × 32 на A4 — можно распечатать или перерисовать в свою тетрадь.
+- **Демо-страница.** `/demo-page.png` — готовое «фото» листа для проверки сканера в один клик (кнопка «Демо на фото»).
+
+## Запуск
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Откройте [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Продакшн-сборка:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm run build
+npm run start
+```
 
-## Learn More
+Проверка типов и линтера:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npx tsc --noEmit
+npm run lint
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Как нарисовать страницу
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Возьмите лист в клетку или распечатайте шаблон `/template`.
+2. Нарисуйте сетку: 8 строк (голоса сверху вниз, как на шаблоне) и 16, 32, 48 или 64 столбца-шага. Активные шаги закрасьте.
+3. Над сеткой крупно напишите конфиг в одну строку:
+   `BPM 092   SWING 56   STEPS 16   PATCH A`.
+4. Откройте сканер, снимите лист или загрузите фото. Проверьте углы и поля и нажмите «Применить в плеер».
 
-## Deploy on Vercel
+Сканер устойчив к перспективе и неравномерному свету: порог для клеток подстраивается под яркость бумаги, а для конфига используется запасное распознавание по порядку полей, даже если подписи прочитались плохо.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Технологии
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Next.js 16.5.3 (App Router, Turbopack, Cache Components, React 19.3)
+- TypeScript, Tailwind CSS 4
+- Web Audio API — синтез без сэмплов
+- `@techstark/opencv-js` — поиск сетки и извлечение паттерна
+- `tesseract.js` — OCR рукописного конфига
+- `lucide-react` — иконки
+- Шрифты через `next/font`: Golos Text, JetBrains Mono, Caveat
+
+## Структура
+
+```
+src/
+  app/
+    page.tsx            студия (одна страница)
+    template/page.tsx   печатный шаблон
+    layout.tsx          шрифты и метаданные
+    globals.css         дизайн-система и стили
+  components/
+    Studio.tsx          состояние страницы, плеер, сохранение
+    Transport.tsx       PLAY, BPM, SWING, STEPS, PATCH
+    Sequencer.tsx       сетка шагов и дорожки
+    SoundPanel.tsx      параметры голоса и мастер-шина
+    scanner/            модальный сканер и разметка углов
+    TemplateSheet.tsx   A4-лист для печати
+    InfoModal.tsx       инструкция
+  lib/
+    audio.ts            Web Audio движок и голоса
+    cv.ts               OpenCV: поиск сетки, извлечение, warpH
+    ocr.ts              Tesseract и парсер конфига
+    geometry.ts         гомография и работа с углами
+    patterns.ts         модель страницы, демо и валидация
+    types.ts            типы, голоса, патчи, константы
+public/
+  vendor/               self-hosted OpenCV.js и Tesseract.js
+  tessdata/             eng.traineddata.gz
+  demo-page.png         демо-страница для сканера
+scripts/
+  generate-demo-page.mjs  пересборка public/demo-page.png
+```
+
+## Заметки
+
+- Сканер и OCR грузятся лениво: OpenCV.js подключается только при открытии сканера, Tesseract — при первом распознавании. Фото и звук не покидают браузер.
+- `public/vendor` и `public/tessdata` занимают около 42 МБ — это локальные копии OpenCV.js (13 МБ), воркера и ядер Tesseract и английской модели. Для работы сканера без внешних CDN они лежат в репозитории.
+- Демо-страницу можно пересобрать командой `node scripts/generate-demo-page.mjs` (нужен `sharp`, используется из зависимостей Next.js).
