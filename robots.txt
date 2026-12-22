@@ -1,0 +1,4 @@
+User-Agent: *
+Allow: /
+
+Sitemap: https://peterdorozhkin.github.io/paper-synth/sitemap.xml
