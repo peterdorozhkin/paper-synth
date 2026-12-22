@@ -5,7 +5,63 @@ import type { DrumEngine } from "@/lib/audio";
 
 const BAND_EDGES = [0, 1, 2, 3, 4, 5, 7, 9, 12, 16, 20, 25, 31, 38, 47, 58, 71, 86, 103, 123, 145, 170, 196, 225, 256];
 
-/** A dashboard-green VFD-style spectrum display, driven by live audio. */
+type Point = [number, number];
+
+// A wireframe frequency analyzer in perspective: prior real spectrum samples
+// recede into depth, like a phosphor trace on a vintage instrument display.
+function drawSpectrumSpace(ctx: CanvasRenderingContext2D, width: number, height: number,
+  levels: Float32Array, peaks: Float32Array, history: Float32Array[], bands: number, playing: boolean) {
+  const scale = Math.min(width / 300, height / 100);
+  if (scale <= 0) return;
+  ctx.save();
+  ctx.translate((width - 300 * scale) / 2, (height - 100 * scale) / 2);
+  ctx.scale(scale, scale);
+  const project = (u: number, amplitude: number, depth: number): Point => {
+    const perspective = 1 - .34 * depth;
+    return [150 + (u - .5) * 260 * perspective + 6 * depth,
+      89 - 43 * depth - amplitude * 50 * perspective];
+  };
+  const line = (from: Point, to: Point, color: string, thickness = .6) => {
+    ctx.beginPath(); ctx.moveTo(...from); ctx.lineTo(...to);
+    ctx.strokeStyle = color; ctx.lineWidth = thickness; ctx.stroke();
+  };
+  for (let i = 0; i <= 6; i++) line(project(i / 6, 0, 0), project(i / 6, 0, 1), "#536c3e42", .5);
+  for (let i = 0; i <= 6; i++) line(project(0, 0, i / 6), project(1, 0, i / 6), "#536c3e38", .5);
+
+  const contour = (samples: Float32Array, depth: number, opacity: number, width: number) => {
+    ctx.beginPath();
+    for (let band = 0; band < bands; band++) {
+      const point = project((band + .5) / bands, samples[band], depth);
+      if (band === 0) ctx.moveTo(...point); else ctx.lineTo(...point);
+    }
+    ctx.globalAlpha = opacity; ctx.lineWidth = width; ctx.strokeStyle = "#9ace65";
+    ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke(); ctx.globalAlpha = 1;
+  };
+  if (playing) {
+    // Draw the oldest traces far away, then crisp vertical spectrum needles in front.
+    for (let i = history.length - 1; i >= 0; i--) {
+      const row = history[i];
+      if (!row.some(value => value > .02)) continue;
+      const depth = (i + 1) / history.length;
+      contour(row, depth, .12 + .45 * (1 - depth), .6 + .4 * (1 - depth));
+    }
+    for (let band = 0; band < bands; band++) {
+      const u = (band + .5) / bands;
+      if (levels[band] < .018) continue;
+      const base = project(u, 0, 0), top = project(u, levels[band], 0);
+      line(base, top, "#82c84330", 4);
+      line(base, top, "#82c843d9", 1.7);
+      if (peaks[band] > levels[band] + .02) {
+        const [px, py] = project(u, peaks[band], 0);
+        line([px - 1.4, py], [px + 1.4, py], "#d0f0aa", 1.3);
+      }
+    }
+    contour(levels, 0, .88, 1.15);
+  }
+  ctx.restore();
+}
+
+/** A restrained, perspective spectrum display driven by live audio. */
 export function RetroEqualizer({ engineRef, active }: { engineRef: RefObject<DrumEngine | null>; active: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -16,7 +72,8 @@ export function RetroEqualizer({ engineRef, active }: { engineRef: RefObject<Dru
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const bins = new Uint8Array(256);
     const levels = new Float32Array(24), peaks = new Float32Array(24), hold = new Float32Array(24);
-    let frame = 0, last = 0, visible = false, dpr = 1, bands = 24;
+    const history = Array.from({ length: 8 }, () => new Float32Array(24));
+    let frame = 0, last = 0, lastTrail = 0, visible = false, dpr = 1, bands = 24;
 
     const draw = (now: number) => {
       if (active && last && now - last < 30) { frame = requestAnimationFrame(draw); return; }
@@ -24,24 +81,9 @@ export function RetroEqualizer({ engineRef, active }: { engineRef: RefObject<Dru
       last = now;
       const playing = active && !motion.matches;
       if (playing) engineRef.current?.readSpectrum(bins);
-      else { levels.fill(0); peaks.fill(0); hold.fill(0); bins.fill(0); }
+      else { levels.fill(0); peaks.fill(0); hold.fill(0); bins.fill(0); history.forEach(row => row.fill(0)); lastTrail = 0; }
       const w = canvas.width, h = canvas.height;
       ctx.clearRect(0, 0, w, h);
-      const baseline = h - 2 * dpr;
-      const available = baseline - 3 * dpr;
-      const xPitch = w / bands, barWidth = Math.max(1.7 * dpr, xPitch * .28);
-      // Restrained horizontal markings instead of a boxed grid.
-      ctx.fillStyle = "#293d2d";
-      ctx.globalAlpha = .32;
-      for (let i = 1; i < 4; i++) ctx.fillRect(0, Math.round(available * i / 4), w, dpr * .55);
-      ctx.fillStyle = "#49684c";
-      ctx.globalAlpha = .65;
-      ctx.fillRect(0, Math.round(baseline), w, Math.max(1, dpr * .8));
-      ctx.globalAlpha = 1;
-      const phosphor = ctx.createLinearGradient(0, baseline, 0, 0);
-      phosphor.addColorStop(0, "#3c6b2b");
-      phosphor.addColorStop(.55, "#76b94a");
-      phosphor.addColorStop(1, "#b4e89a");
       for (let band = 0; band < bands; band++) {
         const stride = 24 / bands;
         const lo = BAND_EDGES[band * stride], hi = BAND_EDGES[(band + 1) * stride];
@@ -49,23 +91,17 @@ export function RetroEqualizer({ engineRef, active }: { engineRef: RefObject<Dru
         for (let i = lo; i < hi; i++) { energy += bins[i]; strongest = Math.max(strongest, bins[i]); }
         const power = playing ? ((.65 * strongest + .35 * energy / (hi - lo)) / 255) ** 1.03 : 0;
         // A little high-frequency compensation makes percussive transients legible.
-        const target = Math.min(1, power * (1.02 + .28 * band / bands));
+        const target = Math.min(1, Math.pow(power, .86) * (.93 + .48 * band / bands));
         levels[band] += (target - levels[band]) * (1 - Math.exp(-dt * (target > levels[band] ? 30 : 6)));
-        if (levels[band] >= peaks[band]) { peaks[band] = levels[band]; hold[band] = .13; }
+        if (levels[band] >= peaks[band]) { peaks[band] = levels[band]; hold[band] = .18; }
         else if (hold[band] > 0) hold[band] -= dt;
         else peaks[band] = Math.max(levels[band], peaks[band] - dt * .63);
-        const height = levels[band] * available;
-        const x = Math.round(band * xPitch + (xPitch - barWidth) / 2);
-        if (height >= dpr) {
-          ctx.fillStyle = phosphor;
-          ctx.fillRect(x, Math.round(baseline - height), barWidth, height);
-        }
-        if (playing && peaks[band] * available > dpr * 2) {
-          ctx.fillStyle = "#d0f1b6";
-          ctx.fillRect(x - dpr * .45, Math.round(baseline - peaks[band] * available), barWidth + dpr * .9, Math.max(1, dpr * 1.35));
-        }
       }
-      ctx.globalAlpha = 1;
+      if (playing && now - lastTrail > 85) {
+        const row = history.pop()!;
+        row.set(levels); history.unshift(row); lastTrail = now;
+      }
+      drawSpectrumSpace(ctx, w, h, levels, peaks, history, bands, playing);
       if (playing && visible) frame = requestAnimationFrame(draw);
     };
     const refresh = () => {
