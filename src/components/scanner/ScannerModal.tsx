@@ -90,6 +90,9 @@ type DetectState = "idle" | "pending" | "found" | "not-found";
 type OcrState = "idle" | "running" | "done" | "error";
 type ConfigKey = keyof ScanConfig;
 
+const MAX_PHOTO_BYTES = 25 * 1024 * 1024;
+const MAX_PHOTO_PIXELS = 50_000_000;
+
 function ScanNumberField({
   label,
   value,
@@ -350,6 +353,14 @@ export function ScannerModal({
         setFileError("That isn’t an image. JPG, PNG or HEIC works best.");
         return;
       }
+      if (file.size > MAX_PHOTO_BYTES) {
+        setFileError("That photo is too large. Choose an image under 25 MB.");
+        return;
+      }
+      if (file.type === "image/svg+xml") {
+        setFileError("Choose a photo (JPG, PNG, WebP or HEIC) instead of an SVG file.");
+        return;
+      }
       if (busyRef.current) return;
       busyRef.current = true;
       setBusySource("upload");
@@ -357,6 +368,10 @@ export function ScannerModal({
       const objectUrl = URL.createObjectURL(file);
       try {
         const img = await loadImageElement(objectUrl);
+        if (img.naturalWidth * img.naturalHeight > MAX_PHOTO_PIXELS) {
+          if (mountedRef.current) setFileError("That photo is too large. Choose an image up to 50 megapixels.");
+          return;
+        }
         const canvas = prepareCanvas(img, img.naturalWidth, img.naturalHeight, 1600);
         if (!mountedRef.current) return;
         stopStream();
