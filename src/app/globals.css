@@ -1420,7 +1420,7 @@ a {
   height: 196px;
   overflow: hidden;
   background-color: #191b1d;
-  background-image: radial-gradient(120% 120% at 78% 8%, rgba(215, 255, 63, 0.2) 0%, transparent 55%);
+  background-image: radial-gradient(120% 120% at 78% 8%, color-mix(in srgb, var(--accent) 20%, transparent) 0%, transparent 55%);
   background-size: auto;
   border-bottom: 1px solid var(--dark-line);
 }
@@ -1435,7 +1435,7 @@ a {
   gap: 6px;
   height: 25px;
   padding: 0 10px 0 8px;
-  border: 1px solid rgba(215, 255, 63, 0.35);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
   border-radius: 999px;
   background: rgba(20, 19, 15, 0.55);
   font-family: var(--font-mono);
@@ -1451,7 +1451,7 @@ a {
   height: 5px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(215, 255, 63, 0.18);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .scan-art-size {
@@ -2083,7 +2083,7 @@ a {
   padding: 18px 26px 16px;
   overflow: hidden;
   background-color: #101113;
-  background-image: radial-gradient(90% 80% at 50% 36%, rgba(215, 255, 63, 0.05) 0%, transparent 62%);
+  background-image: radial-gradient(90% 80% at 50% 36%, color-mix(in srgb, var(--accent) 5%, transparent) 0%, transparent 62%);
   background-size: auto;
 }
 
@@ -2134,7 +2134,7 @@ a {
   width: 34px;
   height: 34px;
   border: 0 solid var(--accent);
-  filter: drop-shadow(0 0 6px rgba(215, 255, 63, 0.4));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 40%, transparent));
 }
 
 .guide-tl {
@@ -2373,8 +2373,8 @@ a {
 }
 
 .detect-chip--found {
-  border-color: rgba(215, 255, 63, 0.3);
-  background: rgba(215, 255, 63, 0.08);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--accent);
 }
 
@@ -2422,12 +2422,12 @@ a {
 
 .scan-grid-lines {
   fill: none;
-  stroke: rgba(215, 255, 63, 0.34);
+  stroke: color-mix(in srgb, var(--accent) 34%, transparent);
   stroke-width: 1;
 }
 
 .scan-outer-quad {
-  fill: rgba(215, 255, 63, 0.04);
+  fill: color-mix(in srgb, var(--accent) 4%, transparent);
   stroke: var(--accent);
   stroke-width: 1.8;
   stroke-dasharray: 7 5;
@@ -2435,8 +2435,8 @@ a {
 }
 
 .scan-active-cell {
-  fill: rgba(215, 255, 63, 0.3);
-  stroke: rgba(215, 255, 63, 0.85);
+  fill: color-mix(in srgb, var(--accent) 30%, transparent);
+  stroke: color-mix(in srgb, var(--accent) 85%, transparent);
   stroke-width: 1.1;
   vector-effect: non-scaling-stroke;
 }
@@ -2605,8 +2605,8 @@ a {
 }
 
 .scan-template-link:hover {
-  border-color: rgba(215, 255, 63, 0.4);
-  background: rgba(215, 255, 63, 0.05);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
 
 .panel-error {
@@ -2712,8 +2712,8 @@ a {
 }
 
 .ocr-status--done {
-  border-color: rgba(215, 255, 63, 0.25);
-  background: rgba(215, 255, 63, 0.07);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
   color: var(--accent);
 }
 
@@ -3743,7 +3743,7 @@ a {
 
 .song-section-btn.is-selected {
   border-color: var(--accent);
-  background: rgba(215, 255, 63, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .song-section-btn.is-selected b {
@@ -3820,8 +3820,8 @@ a {
 }
 
 .scan-song-pattern.is-active {
-  border-color: rgba(215, 255, 63, 0.55);
-  background: rgba(215, 255, 63, 0.06);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
 }
 
 .scan-song-letter {
@@ -3881,8 +3881,8 @@ a {
 }
 
 .scan-extra-quad {
-  fill: rgba(215, 255, 63, 0.04);
-  stroke: rgba(215, 255, 63, 0.55);
+  fill: color-mix(in srgb, var(--accent) 4%, transparent);
+  stroke: color-mix(in srgb, var(--accent) 55%, transparent);
   stroke-width: 1.5;
   stroke-dasharray: 5 4;
   pointer-events: auto;
@@ -3895,7 +3895,7 @@ a {
 
 .scan-extra-label circle {
   fill: rgba(16, 17, 19, 0.85);
-  stroke: rgba(215, 255, 63, 0.8);
+  stroke: color-mix(in srgb, var(--accent) 80%, transparent);
   stroke-width: 1.5;
 }
 
@@ -4452,3 +4452,138 @@ body { background-image: none; }
 }
 
 [data-knob-skin="silver"] .knob-ticks i:nth-child(6) { background: var(--ink); }
+
+/* The Default finish is an open, almost paper-like instrument panel. */
+.app[data-knob-skin="silver"] {
+  isolation: isolate;
+  --accent: #1a1b18;
+  --accent-soft: #444743;
+  --on-accent: #f5f6f1;
+  --orange: var(--accent);
+  --ambient-base: linear-gradient(128deg, #f3f0e5 0%, #e5e9e9 48%, #eae5ef 100%);
+  --ambient-plane: linear-gradient(165deg, #ffffff50, transparent 58%),
+    linear-gradient(112deg, #e9edd6 0%, #e8eee8 32%, #e0e6f0 63%, #eee1eb 100%);
+}
+:root[data-theme="dark"] .app[data-knob-skin="silver"] {
+  --accent: #f6f7f2;
+  --accent-soft: #d6d8d2;
+  --on-accent: #151714;
+}
+.ambient-field { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--ambient-base); }
+:root[data-theme="dark"] .ambient-field { display: none; }
+.ambient-plane {
+  position: absolute; inset: -22%; background: var(--ambient-plane);
+  transform: translate3d(var(--cursor-x, 0px), var(--cursor-y, 0px), 0);
+  transition: transform 650ms cubic-bezier(.16,.7,.25,1); will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) { .ambient-plane { transform: none; transition: none; will-change: auto; } }
+.app[data-knob-skin="silver"] .card:not(.scan-card),
+:root[data-theme="dark"] .app[data-knob-skin="silver"] .sound-card { background: transparent; box-shadow: none; }
+.app[data-knob-skin="silver"] .knobs-grid,
+:root[data-theme="dark"] .app[data-knob-skin="silver"] .knobs-grid { background: transparent; border-color: transparent; box-shadow: none; }
+:root .app[data-knob-skin="silver"] .track-row.is-selected {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 25%, transparent), transparent 92%);
+}
+:root .app[data-knob-skin="silver"] .song-section-btn.is-selected {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+/* Small hardware-style playing pads. They do not consume typing or global shortcuts. */
+.keyboard-card { padding: 11px 15px 13px; }
+.keyboard-head, .keyboard-caption, .keyboard-actions { display: flex; align-items: center; gap: 8px; }
+.keyboard-head { justify-content: space-between; flex-wrap: wrap; margin-bottom: 9px; }
+.keyboard-caption { flex-wrap: wrap; }
+.keyboard-help { color: var(--muted); font: 10px var(--font-mono); }
+.keyboard-actions { margin-left: auto; }
+.keyboard-actions button {
+  border: 1px solid var(--line); background: transparent; border-radius: 6px; height: 27px;
+  color: var(--ink); font: 600 10px var(--font-mono); padding: 0 9px; white-space: nowrap;
+}
+.keyboard-actions button:disabled { opacity: .45; cursor: default; }
+.keyboard-record { display: inline-flex; gap: 6px; align-items: center; }
+.keyboard-record span { width: 7px; height: 7px; border-radius: 50%; background: #ad413d; }
+.keyboard-record.is-recording { border-color: #e2464a; color: #e2464a; }
+.keyboard-record.is-recording span { background: #ff414b; box-shadow: 0 0 6px #ff334c9a; }
+.keyboard-pads { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+.keyboard-pad {
+  display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 34px;
+  background: color-mix(in srgb, var(--paper-2) 28%, transparent); border: 1px solid var(--line);
+  border-radius: 6px; padding: 3px 4px; font: 600 9px var(--font-mono); color: var(--ink-2); touch-action: manipulation;
+}
+.keyboard-pad kbd { min-width: 16px; height: 19px; display: grid; place-items: center; border: 1px solid var(--line-strong); border-radius: 3px; font: 600 11px var(--font-mono); color: var(--ink); }
+.keyboard-pad:hover { border-color: var(--line-strong); }
+.keyboard-pad.is-hit { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.keyboard-pad.is-hit kbd { color: var(--on-accent); }
+.keyboard-pad:disabled { opacity: .5; }
+@media (max-width: 700px) { .keyboard-card { padding: 10px; } .keyboard-pads { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.header-skin { font-family: var(--font-mono); font-size: 11px; }
+@media (max-width: 760px) { .header-skin { padding-inline: 5px; } .header-skin span { display: none; } }
+
+/* Midnight: deep dashboard green and an understated VFD display. */
+.app[data-knob-skin="classic"] {
+  --accent: #70ad37;
+  --accent-soft: #b7de90;
+  --on-accent: #091a0e;
+  --wash-accent: #70ad3726;
+  --orange: var(--accent);
+}
+:root[data-theme="dark"] .app[data-knob-skin="classic"] {
+  --accent: #82c843;
+  --accent-soft: #c1eaa0;
+  --on-accent: #08170c;
+}
+.app[data-knob-skin="classic"] :is(.scan-card, .scan-modal) { --accent: #82c843; --accent-soft: #c1eaa0; --on-accent: #08170c; }
+.app[data-knob-skin="silver"] :is(.scan-card, .scan-modal) { --accent: #f6f7f2; --accent-soft: #d6d8d2; --on-accent: #151714; }
+:root .app[data-knob-skin="classic"] .track-row.is-selected {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 23%, transparent), transparent 92%);
+}
+:root .app[data-knob-skin="classic"] .song-section-btn.is-selected { background: color-mix(in srgb, var(--accent) 19%, transparent); }
+/* A sculptural vintage spectrum analyzer, with a discreet green pilot. */
+.retro-equalizer {
+  height: 132px; margin-top: 0; width: min(100%, 310px); max-width: 100%; padding: 5px 3px 4px;
+  display: flex; flex-direction: column; gap: 5px;
+  background: linear-gradient(165deg, #16271c 0%, #101a14 70%, #101412 100%);
+  border: 0; border-radius: 5px; box-shadow: none;
+}
+:root[data-theme="dark"] .retro-equalizer { background: transparent; }
+.retro-eq-head,.retro-eq-scale { display: flex; justify-content: space-between; align-items: center; gap: 5px; font: 500 8px var(--font-mono); letter-spacing: .15em; color: #83aa8a; }
+.retro-eq-head > span:first-child { display: flex; align-items: center; gap: 5px; color: #b9e798; }
+.retro-eq-head i { display: inline-block; flex: 0 0 5px; width: 5px; height: 5px; border-radius: 50%; background: #284a30; }
+.retro-eq-head i.active { background: #82c843; box-shadow: 0 0 5px #82c84365; }
+.retro-equalizer canvas { display: block; min-height: 0; flex: 1 1 0; width: 100%; }
+.retro-eq-scale { color: #729b7b; font-size: 7px; }
+@media (max-width: 710px) {
+  .retro-equalizer { height: 64px; width: min(100%, 112px); padding: 5px; gap: 3px; }
+  .retro-eq-head { font-size: 6.5px; letter-spacing: .04em; }
+  .retro-eq-model,.retro-eq-scale { display: none; }
+}
+
+/* A low-intensity phosphor edge, visible only on active dark controls. */
+:root[data-theme="dark"] .app .step.is-active {
+  box-shadow: inset 0 -2px 0 #0002, 0 0 7px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+:root[data-theme="dark"] .app :is(.mode-tab.is-active, .seg-btn.is-active, .step-count, .keyboard-pad.is-hit) {
+  box-shadow: 0 0 7px color-mix(in srgb, var(--accent) 27%, transparent);
+}
+
+/* Midnight uses surface contrast instead of decorative outlines. */
+.app[data-knob-skin="classic"] :is(.card, .scan-card) { border-color: transparent; }
+/* Midnight sound controls share one flat, uninterrupted surface. */
+.app[data-knob-skin="classic"] .sound-card { background: var(--paper-2); }
+.app[data-knob-skin="classic"] .knobs-grid { background: transparent; border-color: transparent; box-shadow: none; }
+
+/* Keep labels legible against the inverted monochrome active surfaces. */
+.app[data-knob-skin="silver"] .hero mark,
+.app[data-knob-skin="silver"] .hero-actions button:hover,
+.app[data-knob-skin="silver"] .play-btn .play-btn-icon { color: var(--on-accent); }
+
+/* The transport retains its own green hardware lamp in Default. */
+.app[data-knob-skin="silver"] .play-btn .play-btn-icon {
+  background: #76c247; color: #10200c;
+  box-shadow: 0 0 5px #76c24745;
+}
+.app[data-knob-skin="silver"] .play-btn.is-playing .play-btn-icon {
+  background: #91db54; color: #10200c;
+  box-shadow: 0 0 9px #91db5466;
+}

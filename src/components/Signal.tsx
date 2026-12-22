@@ -22,7 +22,6 @@ export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine 
     let ink = "";
     const sun = "#ffffff";
     let scale = 1;
-    let paper = "";
 
     function draw(now: number) {
       if (!canvas || !ctx) return;
@@ -103,7 +102,7 @@ export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine 
       ctx.lineWidth = scale * (compact ? .75 : .85);
       ctx.lineJoin = "round";
       ctx.strokeStyle = ink;
-      ctx.fillStyle = paper;
+      ctx.fillStyle = "#000";
       for (let row = 0; row < rows; row++) {
         const depth = row / (rows - 1);
         ctx.beginPath();
@@ -124,7 +123,11 @@ export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine 
         ctx.lineTo(w + scale, h * .78);
         ctx.lineTo(w + scale, h + scale);
         ctx.lineTo(-scale, h + scale);
+        // Erase distant lines behind this ridge without painting a solid
+        // rectangle over the page's translucent background.
+        ctx.globalCompositeOperation = "destination-out";
         ctx.fill();
+        ctx.globalCompositeOperation = "source-over";
         ctx.globalAlpha = .36 + depth * .46 + .15 * level;
         ctx.stroke();
       }
@@ -142,7 +145,6 @@ export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine 
       canvas.height = Math.round(canvas.clientHeight * scale);
       const style = getComputedStyle(canvas);
       ink = style.color;
-      paper = style.getPropertyValue("--paper").trim();
       draw(performance.now());
     }
 

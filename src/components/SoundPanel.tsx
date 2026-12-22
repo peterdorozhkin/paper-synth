@@ -176,10 +176,10 @@ export function SoundPanel({
         </div>
       </div>
       <div className="card-head knob-skin">
-        <span className="eyebrow">KNOBS</span>
-        <div className="seg" role="group" aria-label="Knob finish">
-          {["Default", "Midnight"].map(finish => {
-            const isSilver = finish === "Default";
+        <span className="eyebrow">THEME</span>
+        <div className="seg" role="group" aria-label="Instrument theme">
+          {["Winter", "Midnight"].map(finish => {
+            const isSilver = finish === "Winter";
             const selected = silver === isSilver;
             return (
               <button

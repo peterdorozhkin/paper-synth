@@ -322,6 +322,38 @@ export class DrumEngine {
     return { step: event.step, progress: clamp((now - event.time) / Math.max(0.001, end - event.time), 0, 1) };
   }
 
+  /** Quantize a live drum tap to the nearest actual swung step onset. */
+  getRecordingTarget(): { step: number; letter?: string } | null {
+    if (!this.playing || !this.ctx) return null;
+    const now = this.ctx.currentTime;
+    let previous = this.lastUiEvent;
+    let upcoming: (typeof this.uiQueue)[number] | undefined;
+    for (const event of this.uiQueue) {
+      if (event.time <= now) previous = event;
+      else { upcoming = event; break; }
+    }
+    const song = this.data.song;
+    const result = (event: { step: number; section?: number }) => ({
+      step: event.step,
+      ...(event.section !== undefined && song?.[event.section]
+        ? { letter: song[event.section].letter } : {}),
+    });
+    if (!previous) return upcoming ? result(upcoming) : null;
+    if (!upcoming) {
+      // The next onset can be outside the scheduler lookahead at low BPM.
+      // Project it from the previous event, preserving odd lengths and song wraps.
+      const section = previous.section;
+      const length = song && section !== undefined ? song[section]?.steps : this.data.steps;
+      if (!length || now > previous.endTime + 15 / this.data.bpm) return null;
+      const step = (previous.step + 1) % length;
+      const nextSection = section !== undefined && song?.length && step === 0
+        ? (section + 1) % song.length : section;
+      return result(now - previous.time < previous.endTime - now
+        ? previous : { step, section: nextSection });
+    }
+    return result(now - previous.time < upcoming.time - now ? previous : upcoming);
+  }
+
   setData(data: EngineData): void {
     const previous = this.data;
     const kitChanged = data.kit !== previous.kit;
@@ -380,9 +412,9 @@ export class DrumEngine {
     this.onStep(-1);
   }
 
-  async preview(track: TrackId): Promise<void> {
+  async preview(track: TrackId, delay = 0.025): Promise<void> {
     const ctx = await this.ensure();
-    const t = ctx.currentTime + 0.025;
+    const t = ctx.currentTime + delay;
     this.triggerTrack(track, t, 1, true);
   }
 
