@@ -4456,15 +4456,15 @@ body { background-image: none; }
 /* The Default finish is an open, almost paper-like instrument panel. */
 .app[data-knob-skin="silver"] {
   isolation: isolate;
-  --accent: #9cbe27;
-  --accent-soft: #c4da76;
+  --accent: #addb35;
+  --accent-soft: #d3ef86;
   --ambient-base: linear-gradient(128deg, #f3f0e5 0%, #e5e9e9 48%, #eae5ef 100%);
   --ambient-plane: linear-gradient(165deg, #ffffff50, transparent 58%),
     linear-gradient(112deg, #e9edd6 0%, #e8eee8 32%, #e0e6f0 63%, #eee1eb 100%);
 }
 :root[data-theme="dark"] .app[data-knob-skin="silver"] {
-  --accent: #a9c92e;
-  --accent-soft: #d3e67e;
+  --accent: #c2f542;
+  --accent-soft: #e0ff9a;
 }
 .ambient-field { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--ambient-base); }
 :root[data-theme="dark"] .ambient-field { display: none; }
@@ -4531,7 +4531,7 @@ body { background-image: none; }
   --on-accent: #06171a;
 }
 .app[data-knob-skin="classic"] :is(.scan-card, .scan-modal) { --accent: #4ab6bc; --accent-soft: #a7e1e2; --on-accent: #06171a; }
-.app[data-knob-skin="silver"] :is(.scan-card, .scan-modal) { --accent: #a9c92e; --accent-soft: #d3e67e; }
+.app[data-knob-skin="silver"] :is(.scan-card, .scan-modal) { --accent: #c2f542; --accent-soft: #e0ff9a; }
 :root .app[data-knob-skin="classic"] .track-row.is-selected {
   background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 23%, transparent), transparent 92%);
 }
@@ -4554,4 +4554,12 @@ body { background-image: none; }
   .retro-equalizer { height: 64px; width: min(100%, 112px); padding: 5px; gap: 3px; }
   .retro-eq-head { font-size: 6.5px; letter-spacing: .04em; }
   .retro-eq-model,.retro-eq-scale { display: none; }
+}
+
+/* A low-intensity phosphor edge, visible only on dark Default controls. */
+:root[data-theme="dark"] .app[data-knob-skin="silver"] .step.is-active {
+  box-shadow: inset 0 -2px 0 #0002, 0 0 8px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+:root[data-theme="dark"] .app[data-knob-skin="silver"] :is(.mode-tab.is-active, .seg-btn.is-active, .step-count, .keyboard-pad.is-hit) {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 23%, transparent);
 }
