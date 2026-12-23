@@ -674,7 +674,7 @@ export function Studio() {
       <main className="shell" id="top">
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-copy">
-            <h1 id="hero-title">paper <mark>synth</mark></h1>
+            <h1 id="hero-title" style={{ fontFamily: "var(--font-hero, var(--font-sans))" }}>paper <mark style={{ fontFamily: "inherit" }}>synth</mark></h1>
             <p className="byline"><em>Fill in squares on graph paper, scan the page, and hear your rhythm come to life as a loop.</em></p>
           </div>
           {silver ? <Signal engineRef={engineRef} active={isPlaying} /> : <RetroEqualizer engineRef={engineRef} active={isPlaying} />}
