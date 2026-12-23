@@ -231,8 +231,8 @@
 
 /* The name and waveform are the track itself: click to disclose its pattern. */
 .mix-instrument .mix-lane-heading .mix-track-overview { display:flex; flex:1 1 0; align-items:center; gap:9px; min-width:0; align-self:stretch; border:0; padding:4px 2px; background:transparent; color:var(--ink); text-align:left; border-radius:7px; }
-.mix-track-overview:hover { background:color-mix(in srgb,var(--ink) 3%,transparent)!important; }
-.mix-track-overview:focus-visible { outline:2px solid #76c247; outline-offset:2px; }
+.mix-track-overview:hover { background:transparent!important; }
+
 .mix-track-overview .mix-instrument-title { display:flex; align-items:center; gap:9px; }
 .mix-track-overview .mix-instrument-title>span { display:flex; flex-direction:column; gap:3px; min-width:0; }
 .mix-track-chevron { flex:none; color:var(--muted); transition:transform .15s ease; }
@@ -262,7 +262,8 @@
 .mix-instrument .mix-instrument-actions .mix-disclosure svg { transition:transform .15s ease; }
 .mix-instrument .mix-instrument-actions .mix-disclosure[aria-expanded=true] svg { transform:rotate(180deg); }
 .mix-instrument .mix-instrument-actions button:hover { border-color:var(--line-strong); color:var(--ink); }
-.mix-track-overview:focus-visible { outline:1px solid var(--line-strong); outline-offset:-1px; }
+.mix-track-overview:focus-visible { outline:none; }
+.mix-track-overview:focus-visible .mix-instrument-title strong { text-decoration:underline; text-underline-offset:4px; }
 @media(max-width:600px){.mix-instrument .mix-lane-heading{gap:4px 8px}.mix-lane-heading .mix-inline-controls{gap:9px;padding:2px}.mix-instrument .mix-instrument-actions{padding-left:6px;align-items:center}.mix-instrument .mix-instrument-actions .mix-open{min-width:45px;padding:0 4px}.mix-instrument .mix-instrument-actions .mix-disclosure{width:29px;min-width:29px}}
 /* Winter dark uses the same uninterrupted black chassis as the drum machine. */
 :root[data-theme="dark"] .app[data-knob-skin="silver"] .mix-instrument,
