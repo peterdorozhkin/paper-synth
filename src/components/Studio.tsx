@@ -677,7 +677,7 @@ export function Studio() {
             <h1 id="hero-title" style={{ fontFamily: "var(--font-hero, var(--font-sans))" }}>paper <mark style={{ fontFamily: "inherit" }}>synth</mark></h1>
             <p className="byline"><em>Fill in squares on graph paper, scan the page, and hear your rhythm come to life as a loop.</em></p>
           </div>
-          {silver ? <Signal engineRef={engineRef} active={isPlaying} /> : <RetroEqualizer engineRef={engineRef} active={isPlaying} />}
+          {silver ? <Signal engineRef={engineRef} active={isPlaying} recording={recording} /> : <RetroEqualizer engineRef={engineRef} active={isPlaying} />}
           <div className="hero-side">
             <p>Edit your beat and export it as WAV or MIDI.</p>
             <div className="hero-actions">

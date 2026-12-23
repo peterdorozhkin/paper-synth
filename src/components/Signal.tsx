@@ -3,7 +3,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { DrumEngine } from "@/lib/audio";
 
-export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine | null>; active: boolean }) {
+export function Signal({ engineRef, active, recording }: { engineRef: RefObject<DrumEngine | null>; active: boolean; recording: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -81,10 +81,12 @@ export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine 
       const targetPulse = .53 + .08 * beat + .04 * Math.min(1, bass + level);
       corePulse = engine ? corePulse + (targetPulse - corePulse) * (1 - Math.exp(-elapsed * 5)) : .53;
       const coreRadius = baseRadius * corePulse;
-      ctx.fillStyle = "#82c843";
-      ctx.beginPath();
-      ctx.arc(cx, cy, coreRadius, 0, 2 * Math.PI);
-      ctx.fill();
+      if (active || recording) {
+        ctx.fillStyle = recording ? "#e63946" : "#82c843";
+        ctx.beginPath();
+        ctx.arc(cx, cy, coreRadius, 0, 2 * Math.PI);
+        ctx.fill();
+      }
 
       // A rotating, mirrored spectrum sits behind the foreground ridges.
       if (playing && engine) {
@@ -178,7 +180,7 @@ export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine 
       theme.disconnect();
       motion.removeEventListener("change", refresh);
     };
-  }, [engineRef, active]);
+  }, [engineRef, active, recording]);
 
   return <canvas className="signal" ref={ref} aria-hidden="true" />;
 }
