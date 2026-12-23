@@ -72,10 +72,13 @@ export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine 
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
       ctx.fill();
-      // A small red core, with the white sun visibly surrounding it.
+      // A red core breathes with the audio clock; the white rim stays visible.
+      const cursor = engine?.getPlaybackCursor();
+      const beat = cursor ? .5 + .5 * Math.cos(2 * Math.PI * ((cursor.step % 4 + cursor.progress) / 4)) : 0;
+      const coreRadius = radius * (.46 + .16 * beat + .10 * Math.min(1, bass + level));
       ctx.fillStyle = "#e63946";
       ctx.beginPath();
-      ctx.arc(cx, cy, radius * .31, 0, 2 * Math.PI);
+      ctx.arc(cx, cy, coreRadius, 0, 2 * Math.PI);
       ctx.fill();
 
       // A rotating, mirrored spectrum sits behind the foreground ridges.
