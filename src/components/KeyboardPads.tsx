@@ -32,15 +32,22 @@ export function KeyboardPads({ recording, loading, enabled, onTap, onRecord, onC
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.isComposing || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       const index = codes.indexOf(event.code);
-      if (index < 0 || document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")) return;
+      const recordKey = event.code === "KeyR";
+      if ((!recordKey && index < 0) || document.querySelector("dialog[open], [role='dialog'][aria-modal='true']")) return;
       const target = event.target;
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select, [role='textbox']"))) return;
+      if (recordKey) {
+        if (loading) return;
+        event.preventDefault();
+        onRecord();
+        return;
+      }
       event.preventDefault();
       tap(TRACKS[index].id);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [enabled, tap]);
+  }, [enabled, loading, onRecord, tap]);
   useEffect(() => () => { for (const timer of Object.values(timers.current)) clearTimeout(timer); }, []);
 
   return (
@@ -52,8 +59,8 @@ export function KeyboardPads({ recording, loading, enabled, onTap, onRecord, onC
         </div>
         <div className="keyboard-actions">
           <button type="button" className={`keyboard-record${recording ? " is-recording" : ""}`} aria-pressed={recording}
-            aria-label={recording ? "Stop recording" : "Record keyboard drums"} onClick={onRecord} disabled={loading || !enabled} onPointerEnter={onIntent}>
-            <span aria-hidden="true" /> REC
+            aria-label={recording ? "Stop recording" : "Record keyboard drums"} aria-keyshortcuts="R" title="Toggle recording (R)" onClick={onRecord} disabled={loading || !enabled} onPointerEnter={onIntent}>
+            <span aria-hidden="true" /> REC <kbd>R</kbd>
           </button>
           <button type="button" className="keyboard-clear" onClick={onClear} disabled={!enabled}>Clear pattern</button>
         </div>
