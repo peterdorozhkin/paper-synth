@@ -12,7 +12,6 @@ import {
   clamp,
   type KitId,
 } from "@/lib/types";
-import { Knob } from "./Knob";
 import { LevelMeter } from "./LevelMeter";
 
 interface TransportProps {
@@ -29,6 +28,9 @@ interface TransportProps {
   kit: KitId;
   onKitChange: (kit: KitId) => void;
   engineRef: RefObject<DrumEngine | null>;
+  variant?: "shared" | "drums";
+  instruments?: { drums: boolean; samples: boolean };
+  onInstrumentToggle?: (instrument: "drums" | "samples") => void;
 }
 
 function BpmInput({
@@ -102,6 +104,9 @@ export function Transport({
   kit,
   onKitChange,
   engineRef,
+  variant = "shared",
+  instruments,
+  onInstrumentToggle,
 }: TransportProps) {
   const [stepDraft, setStepDraft] = useState<string | null>(null);
   const changeSteps = (value: number) => {
@@ -111,7 +116,8 @@ export function Transport({
   };
 
   return (
-    <section className="transport card" aria-label="Transport">
+    <section className={`transport card ${variant === "shared" ? "shared-transport" : "drum-controls"}`} aria-label={variant === "shared" ? "Shared transport" : "Drum pattern controls"}>
+      {variant === "shared" && <>
       <div className="transport-play-wrap">
         <button
           type="button"
@@ -138,36 +144,19 @@ export function Transport({
       </div>
 
       <span className="transport-divider" aria-hidden="true" />
-
-      <div className="ctl ctl-bpm">
-        <Knob
-          label="BPM"
-          value={bpm}
-          min={BPM_MIN}
-          max={BPM_MAX}
-          step={1}
-          size="lg"
-          valueText={`${bpm} beats per minute`}
-          ariaLabel="Tempo in BPM"
-          onChange={onBpmChange}
-          readout={<BpmInput value={bpm} onChange={onBpmChange} />}
-        />
-      </div>
-
-      <div className="ctl ctl-swing">
-        <Knob
-          label="SWING"
-          value={swing}
-          min={50}
-          max={75}
-          step={1}
-          valueText={`${swing}%`}
-          ariaLabel="Swing amount"
-          onChange={onSwingChange}
-          readout={`${swing}%`}
-        />
-      </div>
-
+      <label className="shared-clock-field"><span>BPM</span><BpmInput value={bpm} onChange={onBpmChange}/></label>
+      <label className="shared-clock-field"><span>SWING</span>
+        <input aria-label="Swing amount" type="number" min={50} max={75} step={1} value={swing} onChange={e => { if(Number.isFinite(e.target.valueAsNumber)) onSwingChange(clamp(e.target.valueAsNumber,50,75)); }}/>
+        <span>%</span>
+      </label>
+      {instruments && onInstrumentToggle && <div className="shared-instruments" role="group" aria-label="Quick instrument controls">
+        {([{key:"drums",label:"Drums",short:"D"},{key:"samples",label:"Sampler",short:"S"}] as const).map(({key,label,short}) =>
+          <button key={key} type="button" className="shared-instrument-toggle" aria-label={`Toggle ${label} sound`} aria-pressed={instruments[key]}
+            onClick={()=>onInstrumentToggle(key)}><i aria-hidden="true"/><span className="shared-instrument-name">{label}</span><span className="shared-instrument-short" aria-hidden="true">{short}</span></button>)}
+      </div>}
+      <span className="shared-clock-status"><i/> SHARED CLOCK</span>
+      </>}
+      {variant === "drums" && <>
       <div className="ctl ctl-steps">
         <span className="ctl-label">STEPS</span>
         <div className="seg" role="group" aria-label="Step count">
@@ -209,6 +198,7 @@ export function Transport({
           ))}
         </div>
       </div>
+      </>}
     </section>
   );
 }

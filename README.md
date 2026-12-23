@@ -111,3 +111,32 @@ scripts/
 - Сканер и OCR грузятся лениво: OpenCV.js подключается только при открытии сканера, Tesseract — при первом распознавании. Фото и звук не покидают браузер.
 - `public/vendor` и `public/tessdata` занимают около 42 МБ — это локальные копии OpenCV.js (13 МБ), воркера и ядер Tesseract и английской модели. Для работы сканера без внешних CDN они лежат в репозитории.
 - Демо-страницу можно пересобрать командой `node scripts/generate-demo-page.mjs` (нужен `sharp`, используется из зависимостей Next.js).
+
+### Local sampler prototype
+
+The header switches between **Drums**, **Sampler**, and **Mix**. Both instruments use
+the same audio clock, BPM, swing and transport. Mix lets you edit both patterns
+while the instruments continue playing. The sample bank is a separate 16-step
+loop with four voices, level, pitch, and mute; originals are regenerated on reload.
+Loaded audio and the sample pattern currently stay in the browser session;
+existing WAV/MIDI exports contain the drum instrument only.
+
+For local import, install `yt-dlp` and `ffmpeg` and run the two commands in separate terminals:
+
+```sh
+npm run dev
+npm run sampler:local
+```
+
+Open http://localhost:3000 and choose Sampler. Select a pad, paste a YouTube
+video URL, then enter start/end in seconds or mm:ss. Leave them blank for a
+random approximately 1.5-second slice, or press Random slice. Explicit slices
+are limited to 0.05–8 seconds. Audio file import works directly in the browser.
+The importer runs on loopback only, accepts requests only from the local studio,
+does not use browser cookies, and deletes its temporary downloads. It is not a
+public hosting service and is not included in the static deployment.
+
+Use only audio whose download and reuse are allowed by applicable rights and
+[YouTube's terms](https://www.youtube.com/t/terms). A short duration is not a
+copyright exemption. If a video cannot be imported, use an authorized audio
+file instead.

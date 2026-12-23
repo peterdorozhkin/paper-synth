@@ -1,3 +1,4 @@
+import type { SamplerData } from "./sampler";
 import { renderTomFx } from "./dust";
 import {
   clamp,
@@ -230,6 +231,11 @@ export class DrumEngine {
   private onStep: (step: number, section?: number) => void;
 
   private mixIn: GainNode | null = null;
+  private drumBus: GainNode | null = null;
+  private sampleBus: GainNode | null = null;
+  private drumAnalyser: AnalyserNode | null = null;
+  private sampleAnalyser: AnalyserNode | null = null;
+  private sampleVoiceGains: GainNode[] = [];
   private drivePre: GainNode | null = null;
   private shaper: WaveShaperNode | null = null;
   private drivePost: GainNode | null = null;
@@ -257,6 +263,9 @@ export class DrumEngine {
   private impulseBuffers: Partial<Record<KitId, AudioBuffer>> = {};
   private currentKit: KitId | null = null;
 
+  private sampler: SamplerData | null = null;
+  private samplerStep = 0;
+  private sampleSources = new Set<AudioBufferSourceNode>();
   private playing = false;
   private nextStep = 0;
   private nextStepTime = 0;
@@ -264,7 +273,7 @@ export class DrumEngine {
   private songStep = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
   private raf: number | null = null;
-  private uiQueue: Array<{ step: number; time: number; endTime: number; section?: number }> = [];
+  private uiQueue: Array<{ step: number; time: number; endTime: number; section?: number; samplerStep: number }> = [];
   private lastUiEvent: (typeof this.uiQueue)[number] | null = null;
   private lastDrive = -1;
 
@@ -307,7 +316,7 @@ export class DrumEngine {
   }
 
   /** Fractional grid position from the actual audio clock, not a UI timer. */
-  getPlaybackCursor(): { step: number; progress: number } | null {
+  getPlaybackCursor(): { step: number; progress: number; samplerStep: number } | null {
     if (!this.playing || !this.ctx) return null;
     const now = this.ctx.currentTime;
     let event = this.lastUiEvent;
@@ -319,7 +328,7 @@ export class DrumEngine {
     }
     if (!event) return null;
     const end = next?.time ?? event.endTime;
-    return { step: event.step, progress: clamp((now - event.time) / Math.max(0.001, end - event.time), 0, 1) };
+    return { step: event.step, samplerStep: event.samplerStep, progress: clamp((now - event.time) / Math.max(0.001, end - event.time), 0, 1) };
   }
 
   /** Quantize a live drum tap to the nearest actual swung step onset. */
@@ -387,6 +396,7 @@ export class DrumEngine {
     if (this.playing) return;
     this.playing = true;
     this.nextStep = 0;
+    this.samplerStep = 0;
     this.songIndex = 0;
     this.songStep = 0;
     this.nextStepTime = ctx.currentTime + 0.075;
@@ -397,8 +407,65 @@ export class DrumEngine {
     this.raf = requestAnimationFrame(() => this.flushUiQueue());
   }
 
+  setSampler(data: SamplerData): void {
+    this.sampler = data;
+    this.applySamplerMix();
+  }
+
+  private applySamplerMix(): void {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const data = this.sampler;
+    this.drumBus?.gain.setTargetAtTime(data?.drumsEnabled === false ? 0 : clamp(data?.drumGain ?? 1, 0, 1), t, 0.015);
+    this.sampleBus?.gain.setTargetAtTime(data?.enabled === false ? 0 : clamp(data?.sampleGain ?? 1, 0, 1), t, 0.015);
+    this.sampleVoiceGains.forEach((node, i) => {
+      const voice = data?.voices[i];
+      node.gain.setTargetAtTime(voice?.muted ? 0 : clamp(voice?.gain ?? 1, 0, 1), t, 0.015);
+    });
+  }
+
+  private stopSamples(): void {
+    for (const source of this.sampleSources) {
+      try { source.stop(); } catch { /* already stopped */ }
+    }
+    this.sampleSources.clear();
+  }
+
+  async previewSample(index: number): Promise<void> {
+    const ctx = await this.ensure();
+    this.triggerSample(index, ctx.currentTime + 0.015, true);
+  }
+
+  private triggerSample(index: number, time: number, preview = false): void {
+    const ctx = this.ctx;
+    const voice = this.sampler?.voices[index];
+    const channel = this.sampleVoiceGains[index];
+    if (!ctx || !channel || !voice?.buffer || (!preview && voice.muted)) return;
+    if (this.sampleSources.size >= 24) {
+      const oldest = this.sampleSources.values().next().value;
+      if (oldest) { try { oldest.stop(); } catch {} this.sampleSources.delete(oldest); }
+    }
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = voice.buffer;
+    source.playbackRate.value = voice.rate;
+    const start = Math.max(ctx.currentTime, time);
+    const duration = voice.buffer.duration / voice.rate;
+    const volume = 0.65;
+    const fade = Math.min(0.012, duration / 4);
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(volume, start + fade);
+    gain.gain.setValueAtTime(volume, start + duration - fade);
+    gain.gain.linearRampToValueAtTime(0, start + duration);
+    source.connect(gain).connect(channel);
+    this.sampleSources.add(source);
+    source.onended = () => { this.sampleSources.delete(source); source.disconnect(); gain.disconnect(); };
+    source.start(start);
+  }
+
   stop(): void {
     this.playing = false;
+    this.stopSamples();
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
@@ -416,6 +483,12 @@ export class DrumEngine {
     const ctx = await this.ensure();
     const t = ctx.currentTime + delay;
     this.triggerTrack(track, t, 1, true);
+  }
+
+  readInstrumentWave(lane: "drums" | "samples", data: Float32Array<ArrayBuffer>): void {
+    const analyser = lane === "drums" ? this.drumAnalyser : this.sampleAnalyser;
+    if (analyser) analyser.getFloatTimeDomainData(data);
+    else data.fill(0);
   }
 
   readSpectrum(bins: Uint8Array<ArrayBuffer>): void {
@@ -450,6 +523,21 @@ export class DrumEngine {
 
     this.mixIn = ctx.createGain();
     this.mixIn.gain.value = 1;
+    this.drumBus = ctx.createGain();
+    this.sampleBus = ctx.createGain();
+    this.drumBus.gain.value = this.sampler?.drumsEnabled === false ? 0 : (this.sampler?.drumGain ?? 1);
+    this.sampleBus.gain.value = this.sampler?.enabled === false ? 0 : (this.sampler?.sampleGain ?? 1);
+    this.drumAnalyser = ctx.createAnalyser();
+    this.sampleAnalyser = ctx.createAnalyser();
+    this.drumAnalyser.fftSize = 512;
+    this.sampleAnalyser.fftSize = 512;
+    this.drumBus.connect(this.drumAnalyser).connect(this.mixIn);
+    this.sampleBus.connect(this.sampleAnalyser).connect(this.mixIn);
+    this.sampleVoiceGains = Array.from({length: 4}, () => {
+      const gain = ctx.createGain();
+      gain.connect(this.sampleBus!);
+      return gain;
+    });
 
     this.drivePre = ctx.createGain();
     this.shaper = ctx.createWaveShaper();
@@ -492,7 +580,7 @@ export class DrumEngine {
       .connect(reverbHighpass)
       .connect(this.convolver)
       .connect(this.reverbReturn)
-      .connect(this.mixIn);
+      .connect(this.drumBus);
 
     // Dotted-eighth delay with a darkened feedback path.
     this.delayIn = ctx.createGain();
@@ -513,7 +601,7 @@ export class DrumEngine {
       .connect(delayHighpass)
       .connect(this.delayFilter)
       .connect(this.delayReturn)
-      .connect(this.mixIn);
+      .connect(this.drumBus);
     this.delayFilter.connect(this.delayFeedback).connect(this.delay);
 
     for (const id of TRACK_IDS) {
@@ -526,7 +614,7 @@ export class DrumEngine {
       delSend.gain.value = DELAY_SEND[id];
       level.gain.value = 0;
 
-      input.connect(level).connect(pan).connect(this.mixIn);
+      input.connect(level).connect(pan).connect(this.drumBus);
       pan.connect(revSend).connect(this.reverbIn);
       pan.connect(delSend).connect(this.delayIn);
 
@@ -536,6 +624,7 @@ export class DrumEngine {
     }
 
     this.applyData(true);
+    this.applySamplerMix();
   }
 
   private applyData(kitChanged = false): void {
@@ -597,6 +686,7 @@ export class DrumEngine {
     if (this.nextStepTime < ctx.currentTime - stepSeconds) {
       const missed = Math.ceil((ctx.currentTime - this.nextStepTime) / stepSeconds);
       this.nextStepTime += missed * stepSeconds;
+      this.samplerStep = (this.samplerStep + missed) % 16;
       if (song) {
         const lengths = song.map(section => clamp(Math.round(section.steps), 4, 64));
         const total = lengths.reduce((sum, length) => sum + length, 0);
@@ -664,14 +754,22 @@ export class DrumEngine {
     const accent = onBeat ? 1 : 0.87;
 
     for (const id of TRACK_IDS) {
+      if (this.sampler && !this.sampler.drumsEnabled) break;
       if (this.data.mutes[id]) continue;
       if (!pattern[id]?.[step]) continue;
       this.triggerTrack(id, time + this.humanizeOffset(id), accent * VELOCITY[id], false);
     }
 
+    const sampleStep = this.samplerStep;
+    if (this.sampler?.enabled) {
+      this.sampler.voices.forEach((voice, index) => {
+        if (voice.steps[sampleStep]) this.triggerSample(index, time);
+      });
+    }
+    this.samplerStep = (sampleStep + 1) % 16;
     const nextStep = (step + 1) % steps;
     const endTime = baseTime + stepSeconds + (nextStep % 2 === 1 ? swingDelay : 0);
-    this.uiQueue.push({ step, time, endTime, section });
+    this.uiQueue.push({ step, time, endTime, section, samplerStep: sampleStep });
   }
 
   private humanizeOffset(id: TrackId): number {
