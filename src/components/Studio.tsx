@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -73,10 +74,18 @@ interface ScannerState {
   mode: "camera" | "demo";
 }
 
+type InstrumentView = "drums" | "sampler" | "mix";
+function instrumentFromPath(path: string): InstrumentView {
+  const part = path.split("/").filter(Boolean).at(-1);
+  return part === "sampler" || part === "mix" ? part : "drums";
+}
+
 export function Studio() {
+  const pathname = usePathname();
+  const router = useRouter();
   const [page, setPage] = useState<Page>(() => createSeedPage());
   const [mode, setMode] = useState<StudioMode>("live");
-  const [instrument, setInstrument] = useState<"drums" | "sampler" | "mix">("drums");
+  const [instrument, setInstrument] = useState<InstrumentView>(()=>instrumentFromPath(pathname));
   const [song, setSong] = useState<Song>(() => createSeedSong());
   const [silver, setSilver] = useState(true);
   const [hydrated, setHydrated] = useState(false);
@@ -95,36 +104,34 @@ export function Studio() {
   const samplerRef = useRef<SamplerData | null>(null);
   const samplerControls = useRef<SamplerControls | null>(null);
   const [samplerSnapshot, setSamplerSnapshot] = useState<SamplerData | null>(null);
-  const selectInstrument = useCallback((next: "drums" | "sampler" | "mix") => {
+  const selectInstrument = useCallback((next: InstrumentView) => {
     setInstrument(next);
     if (next !== "drums") samplerControls.current?.enable();
   }, []);
-  const handleInstrument = useCallback((next: "drums" | "sampler" | "mix") => {
+  const handleInstrument = useCallback((next: InstrumentView) => {
     selectInstrument(next);
     const url = new URL(window.location.href);
-    if (url.searchParams.get("view") !== next) {
-      url.searchParams.set("view", next);
-      window.history.pushState(null, "", url);
+    const current = instrumentFromPath(pathname);
+    const legacy = url.searchParams.has("view");
+    url.searchParams.delete("view");
+    if (current !== next || legacy || pathname === "/") {
+      router.push(`/${next}/${url.search}${url.hash}`, {scroll:false});
     }
-  }, [selectInstrument]);
+  }, [selectInstrument,pathname,router]);
 
-  // A shareable URL is the source of truth for the active instrument, while
-  // native history updates preserve the running Web Audio session.
+  // Shared route-group layout preserves the actual studio and Web Audio
+  // engine when Next navigates between the three static instrument pages.
+  // Old ?view= links are migrated to clean paths.
   useEffect(() => {
-    const sync = () => {
-      const url = new URL(window.location.href);
-      const value = url.searchParams.get("view");
-      const next = value === "sampler" || value === "mix" ? value : "drums";
-      selectInstrument(next);
-      if (value !== next) {
-        url.searchParams.set("view", next);
-        window.history.replaceState(window.history.state, "", url);
-      }
-    };
-    sync();
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
-  }, [selectInstrument]);
+    const url = new URL(window.location.href);
+    const old = url.searchParams.get("view");
+    const next = old === "drums" || old === "sampler" || old === "mix" ? old : instrumentFromPath(pathname);
+    selectInstrument(next);
+    if (url.searchParams.has("view") || pathname === "/") {
+      url.searchParams.delete("view");
+      router.replace(`/${next}/${url.search}${url.hash}`, {scroll:false});
+    }
+  }, [pathname,router,selectInstrument]);
   const handleSamplerData = useCallback((data: SamplerData) => {
     samplerRef.current = data;
     setSamplerSnapshot(data);
