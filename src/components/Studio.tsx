@@ -52,6 +52,9 @@ import { SongPanel } from "./SongPanel";
 import { ThemeToggle } from "./ThemeToggle";
 import { SoundPanel } from "./SoundPanel";
 import { Transport } from "./Transport";
+import { Sampler, type SamplerControls } from "./Sampler";
+import { MixView } from "./MixView";
+import type { SamplerData } from "@/lib/sampler";
 
 const ScannerModal = dynamic(() => import("./scanner/ScannerModal").then(mod => mod.ScannerModal));
 const InfoModal = dynamic(() => import("./InfoModal").then(mod => mod.InfoModal));
@@ -73,6 +76,7 @@ interface ScannerState {
 export function Studio() {
   const [page, setPage] = useState<Page>(() => createSeedPage());
   const [mode, setMode] = useState<StudioMode>("live");
+  const [instrument, setInstrument] = useState<"drums" | "sampler" | "mix">("drums");
   const [song, setSong] = useState<Song>(() => createSeedSong());
   const [silver, setSilver] = useState(true);
   const [hydrated, setHydrated] = useState(false);
@@ -88,6 +92,18 @@ export function Studio() {
   const [toast, setToast] = useState<string | null>(null);
 
   const engineRef = useRef<DrumEngine | null>(null);
+  const samplerRef = useRef<SamplerData | null>(null);
+  const samplerControls = useRef<SamplerControls | null>(null);
+  const [samplerSnapshot, setSamplerSnapshot] = useState<SamplerData | null>(null);
+  const handleInstrument = useCallback((next: "drums" | "sampler" | "mix") => {
+    setInstrument(next);
+    if (next !== "drums") samplerControls.current?.enable();
+  }, []);
+  const handleSamplerData = useCallback((data: SamplerData) => {
+    samplerRef.current = data;
+    setSamplerSnapshot(data);
+    engineRef.current?.setSampler(data);
+  }, []);
   const audioPromiseRef = useRef<Promise<DrumEngine> | null>(null);
   const disposedRef = useRef(false);
   const playRequestRef = useRef(0);
@@ -201,6 +217,7 @@ export function Studio() {
         if (typeof section === "number") setCurrentSection(section);
       });
       engineRef.current = engine;
+      if (samplerRef.current) engine.setSampler(samplerRef.current);
       return engine;
     });
     audioPromiseRef.current = pending;
@@ -648,12 +665,20 @@ export function Studio() {
   return (
     <div className="app" data-knob-skin={silver ? "silver" : "classic"}>
       {silver && <AmbientField />}
-      <header className="topbar">
+      <header className="topbar instrument-topbar">
         <a className="brand" href="#top" aria-label="neon tibet — back to top">
           <Logo className="brand-name" />
-          <span className={`brand-led${isPlaying ? " is-lit" : ""}`} aria-hidden="true" />
+          <span className={`brand-led${recording ? " is-recording" : isPlaying ? " is-playing" : ""}`} aria-hidden="true" />
         </a>
 
+        <div className="instrument-tabs" role="tablist" aria-label="Instrument">
+          <button type="button" role="tab" id="drums-tab" aria-controls="drums-view" aria-selected={instrument === "drums"}
+            onClick={() => handleInstrument("drums")}>Drums</button>
+          <button type="button" role="tab" id="sampler-tab" aria-controls="sampler-view" aria-selected={instrument === "sampler"}
+            onClick={() => handleInstrument("sampler")}>Sampler</button>
+          <button type="button" role="tab" id="mix-tab" aria-controls="mix-view" aria-selected={instrument === "mix"}
+            onClick={() => handleInstrument("mix")}>Mix</button>
+        </div>
         <nav className="topbar-nav" aria-label="Main navigation">
           <button type="button" className="top-link" aria-label="How it works" onClick={openInfo}>
             <CircleHelp size={15} />
@@ -671,7 +696,17 @@ export function Studio() {
         </nav>
       </header>
 
+      <div className="shared-transport-wrap">
+        <Transport variant="shared" isPlaying={isPlaying} onTogglePlay={() => void togglePlay()}
+          audioLoading={startingAudio} onAudioIntent={warmAudio} bpm={displayPage.bpm}
+          onBpmChange={handleBpmChange} swing={displayPage.swing} onSwingChange={handleSwingChange}
+          steps={displayPage.steps} onStepsChange={handleStepsChange} kit={displayPage.kit}
+          onKitChange={handleKitChange} engineRef={engineRef}
+          instruments={{drums:samplerSnapshot?.drumsEnabled ?? true,samples:samplerSnapshot?.enabled ?? false}}
+          onInstrumentToggle={lane=>samplerControls.current?.toggleLane(lane)}/>
+      </div>
       <main className="shell" id="top">
+        <div className="instrument-view" id="drums-view" role="tabpanel" aria-labelledby="drums-tab" hidden={instrument !== "drums"}>
         <section className="hero" aria-labelledby="hero-title">
           <div className="hero-copy">
             <h1 id="hero-title" style={{ fontFamily: "var(--font-hero, var(--font-sans))" }}>paper <mark style={{ fontFamily: "inherit" }}>synth</mark></h1>
@@ -751,7 +786,7 @@ export function Studio() {
               />
             </div>
 
-            <Transport
+            <Transport variant="drums"
               isPlaying={isPlaying}
               onTogglePlay={() => void togglePlay()}
               audioLoading={startingAudio}
@@ -784,7 +819,7 @@ export function Studio() {
 
             {hydrated ? <Sequencer
               page={sequencerPage}
-              isPlaying={isPlaying}
+              isPlaying={isPlaying && instrument === "drums"}
               engineRef={engineRef}
               selectedTrack={selectedTrack}
               mutes={mutes}
@@ -912,7 +947,18 @@ export function Studio() {
             </section>
           </aside>
         </section>
+        </div>
 
+        <div className="instrument-view sampler-view" id="sampler-view" role="tabpanel" aria-labelledby="sampler-tab" hidden={instrument !== "sampler"}>
+          <Sampler engineRef={engineRef} getEngine={getEngine} onData={handleSamplerData}
+            playing={isPlaying} visible={instrument === "sampler"} controlsRef={samplerControls} />
+        </div>
+
+        <div className="instrument-view sampler-view" id="mix-view" role="tabpanel" aria-labelledby="mix-tab" hidden={instrument !== "mix"}>
+          {instrument === "mix" && <MixView page={displayPage} mutes={mutes} sampleData={samplerSnapshot}
+            controls={samplerControls} engine={engineRef} playing={isPlaying} onStep={handleToggleStep} onMute={handleToggleMute}
+            onInstrument={handleInstrument} songLetter={mode === "song" ? selectedSection : null} />}
+        </div>
         <footer className="site-foot">
           <div className="foot-brand">
             <Logo />

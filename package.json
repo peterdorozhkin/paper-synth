@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "build:pages": "PAPER_STATIC=1 NEXT_PUBLIC_BASE_PATH=/paper-synth NEXT_PUBLIC_SITE_URL=https://peterdorozhkin.github.io/paper-synth npm run build -- --webpack",
-    "postbuild": "node scripts/generate-scan-assets.mjs && node scripts/generate-security-headers.mjs"
+    "postbuild": "node scripts/generate-scan-assets.mjs && node scripts/generate-security-headers.mjs",
+    "sampler:local": "node scripts/sampler-local.mjs"
   },
   "dependencies": {
     "@techstark/opencv-js": "^5.0.0-release.1",

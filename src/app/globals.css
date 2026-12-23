@@ -239,17 +239,22 @@ a {
   white-space: nowrap;
 }
 
-/* Hardware-style transport LED: stays dark until playback actually starts. */
+/* Hardware-style transport LED: neutral at rest, green in Play, red in REC. */
 .brand-led {
   width: 7px;
   height: 7px;
   flex: 0 0 7px;
   border-radius: 50%;
-  background: #472b2a;
-  box-shadow: inset 0 1px 2px #16070980, 0 0 0 1px #17100c26;
+  background: color-mix(in srgb, var(--ink) 20%, var(--paper));
+  box-shadow: inset 0 1px 2px #0002, 0 0 0 1px #17100c26;
   transition: background .15s ease, box-shadow .15s ease;
 }
-.brand-led.is-lit {
+.brand-led.is-playing {
+  background: #76c247;
+  box-shadow: inset 0 1px 1px #fff8, 0 0 0 1px #49852b,
+    0 0 5px #76c2479a, 0 0 11px #76c24745;
+}
+.brand-led.is-recording {
   background: #ff414b;
   box-shadow: inset 0 1px 1px #fff9, 0 0 0 1px #a71625,
     0 0 5px #ff334cc0, 0 0 11px #ff334c65;
@@ -4443,16 +4448,19 @@ body { background-image: none; }
 
 [data-knob-skin="silver"] .knob-ticks i:nth-child(6) { background: var(--ink); }
 
-/* The Default finish is an open, almost paper-like instrument panel. */
+/* Shared light paper atmosphere. Summer uses a static finish. */
+.app {
+  --ambient-base: linear-gradient(128deg, #f3f0e5 0%, #e5e9e9 48%, #eae5ef 100%);
+  --ambient-plane: linear-gradient(165deg, #ffffff50, transparent 58%),
+    linear-gradient(112deg, #e9edd6 0%, #e8eee8 32%, #e0e6f0 63%, #eee1eb 100%);
+}
+/* Winter remains an open, monochrome instrument panel. */
 .app[data-knob-skin="silver"] {
   isolation: isolate;
   --accent: #1a1b18;
   --accent-soft: #444743;
   --on-accent: #f5f6f1;
   --orange: var(--accent);
-  --ambient-base: linear-gradient(128deg, #f3f0e5 0%, #e5e9e9 48%, #eae5ef 100%);
-  --ambient-plane: linear-gradient(165deg, #ffffff50, transparent 58%),
-    linear-gradient(112deg, #e9edd6 0%, #e8eee8 32%, #e0e6f0 63%, #eee1eb 100%);
 }
 :root[data-theme="dark"] .app[data-knob-skin="silver"] {
   --accent: #f6f7f2;
@@ -4510,14 +4518,20 @@ body { background-image: none; }
 .header-skin { font-family: var(--font-mono); font-size: 11px; }
 @media (max-width: 760px) { .header-skin { padding-inline: 5px; } .header-skin span { display: none; } }
 
-/* Midnight: deep dashboard green and an understated VFD display. */
+/* Summer: the transport's hardware green on light paper, VFD green in the dark. */
 .app[data-knob-skin="classic"] {
-  --accent: #70ad37;
-  --accent-soft: #b7de90;
-  --on-accent: #091a0e;
-  --wash-accent: #70ad3726;
+  --accent: #76c247;
+  --accent-soft: #a7db80;
+  --on-accent: #10200c;
+  --wash-accent: #76c24726;
   --orange: var(--accent);
 }
+:root:not([data-theme="dark"]) .app[data-knob-skin="classic"] {
+  background: var(--ambient-plane);
+  background-attachment: fixed;
+}
+:root:not([data-theme="dark"]) .app[data-knob-skin="classic"] > .topbar { background: #fff; }
+:root:not([data-theme="dark"]) .app[data-knob-skin="classic"] :is(.card:not(.scan-card), .template-controls) { background: #fff; }
 :root[data-theme="dark"] .app[data-knob-skin="classic"] {
   --accent: #82c843;
   --accent-soft: #c1eaa0;
@@ -4724,6 +4738,11 @@ body { background-image: none; }
 }
 :root:not([data-theme="dark"]) .app[data-knob-skin="silver"] .scan-modal { --accent: #17191b; --accent-soft: #35383a; --on-accent: #fff; }
 :root:not([data-theme="dark"]) .app[data-knob-skin="classic"] .scan-modal { --accent: #48792d; --accent-soft: #386023; --on-accent: #fff; }
+:root:not([data-theme="dark"]) .app[data-knob-skin="classic"] .scan-modal :is(.shutter-btn, .apply-btn) {
+  --accent: #76c247;
+  --accent-soft: #a7db80;
+  color: #10200c;
+}
 /* The scanner workspace is the same paper surface as the sequencer. */
 .app .scan-modal, .app .scan-modal :is(.scan-head, .scan-panel, .scan-stage) { background: var(--paper); }
 :root:not([data-theme="dark"]) .app[data-knob-skin="silver"] .scan-modal .scan-head { background: #fff; }
@@ -4736,7 +4755,7 @@ body { background-image: none; }
   --ink: #151719;
   box-shadow: 0 16px 38px -25px #17191b70;
 }
-:root:not([data-theme="dark"]) .app[data-knob-skin="classic"] .scan-modal .camera-frame { --accent: #82c843; }
+:root:not([data-theme="dark"]) .app[data-knob-skin="classic"] .scan-modal .camera-frame { --accent: #76c247; }
 .scan-modal .camera-message { background: #131517; }
 .scan-modal .camera-message--overlay { background: rgba(16, 18, 20, .8); }
 :root:not([data-theme="dark"]) .scan-modal .review-frame { box-shadow: 0 16px 38px -25px #17191b70; }
@@ -4746,3 +4765,24 @@ body { background-image: none; }
 :root:not([data-theme="dark"]) .scan-modal :is(.panel-error, .ocr-status--error, .detect-chip--not-found) { color: #994128; }
 :root:not([data-theme="dark"]) .scan-modal :is(.shutter-btn, .apply-btn):hover:not(:disabled) { background: var(--accent-soft); }
 :root:not([data-theme="dark"]) .scan-modal .stage-btn--primary:hover:not(:disabled) { background: #35383a; border-color: #35383a; }
+
+/* Summer's dark chassis is graphite-black; green belongs to LEDs, steps
+   and the spectrum, never to the panel or selected-row background. */
+:root[data-theme="dark"] .app[data-knob-skin="classic"] {
+  --paper:#101113;
+  --paper-rgb:16,17,19;
+  --paper-2:#171819;
+  --paper-3:#252629;
+  --wash-accent:#ffffff0b;
+  background:#101113;
+}
+:root[data-theme="dark"] .app[data-knob-skin="classic"] .track-row.is-selected {
+  background:linear-gradient(90deg,rgba(244,244,244,.12),transparent 92%);
+}
+:root[data-theme="dark"] .app[data-knob-skin="classic"] .song-section-btn.is-selected {
+  background:rgba(244,244,244,.09);
+}
+:root[data-theme="dark"] .app[data-knob-skin="classic"] .scan-art {
+  background-color:#191b1d;
+  background-image:none;
+}

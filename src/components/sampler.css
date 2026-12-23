@@ -1,0 +1,272 @@
+/* A second instrument, sharing the studio's material, typography and color system. */
+.sampler-deck { min-width: 0; padding: 22px; scroll-margin-top: 85px; }
+.sampler-heading { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; align-items: flex-start; margin-bottom: 20px; }
+.sampler-heading .eyebrow { display: flex; align-items: center; gap: 8px; }
+.sampler-heading h2 { font-family: var(--font-hero, var(--font-sans)); font-size: clamp(29px, 4vw, 42px); letter-spacing: -.055em; font-weight: 730; line-height: 1.05; margin: 8px 0 5px; }
+.sampler-heading h2 span { font-weight: 400; }
+.sampler-heading p { color: var(--muted); font-size: 13px; margin: 0; }
+.sampler-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sampler-sync { display: flex; align-items: center; gap: 7px; color: var(--muted); font: 10px var(--font-mono, monospace); letter-spacing: .06em; white-space: nowrap; padding: 0 4px; }
+.sampler-sync i { height: 7px; width: 7px; border-radius: 50%; background: #76c247; box-shadow: 0 0 8px #76c24765; }
+.sampler-deck button { cursor: pointer; color: var(--ink); }
+.sampler-deck button:disabled { opacity: .48; cursor: not-allowed; }
+.sampler-switch,.sampler-play,.sampler-import-actions button,.sampler-load,.sampler-mix > button { border: 1px solid var(--line); background: transparent; padding: 8px 10px; min-height: 35px; border-radius: 10px; font-size: 11px; display: inline-flex; gap: 6px; align-items: center; justify-content: center; white-space: nowrap; }
+.sampler-switch { font: 10px var(--font-mono, monospace); letter-spacing: .06em; color: var(--muted) !important; }
+.sampler-switch.is-active,.sampler-play,.sampler-load { background: var(--accent); color: var(--on-accent, var(--paper)) !important; border-color: var(--accent); }
+.sampler-play { border-radius: 99px; padding-inline: 13px; font-weight: 650; }
+.sampler-deck button:not(:disabled):hover { border-color: var(--line-strong); }
+.sampler-deck button:focus-visible,.sampler-deck input:focus-visible { outline: 2px solid #76c247; outline-offset: 3px; }
+.sampler-pads { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 9px; margin-bottom: 18px; }
+.sampler-pad { display: flex; min-width: 0; border: 1px solid var(--line); border-radius: 13px; background: color-mix(in srgb,var(--paper-2) 85%,var(--ink) 2%); min-height: 96px; padding: 1px; align-items: center; }
+.sampler-pad.is-selected { border-color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent); }
+.sampler-pad-select { border: 0; background: transparent; text-align: left; min-width: 0; flex: 1; align-self: stretch; padding: 11px 8px 10px 11px; display: flex; flex-direction: column; gap: 6px; }
+.sampler-pad-number { display: flex; align-items: center; gap: 6px; font: 10px var(--font-mono,monospace); color: var(--muted); }
+.sampler-pad-number i { border-radius: 50%; width: 6px; height: 6px; background: var(--line-strong); }
+.sampler-pad-number i.has-sample { background: #76c247; }
+.sampler-pad strong,.sampler-pad small { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sampler-pad strong { margin-top: 2px; font-size: 15px; font-weight: 650; letter-spacing: -.035em; }
+.sampler-pad small { color: var(--muted); font: 9px var(--font-mono,monospace); letter-spacing: .04em; }
+.sampler-audition { display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; width: 31px; height: 31px; flex: 0 0 31px; margin-right: 7px; background: transparent; }
+.sampler-editor { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.15fr); gap: 18px; align-items: start; }
+.sampler-display { display: flex; flex-direction: column; justify-content: space-between; background: color-mix(in srgb,var(--paper) 85%,var(--ink) 3%); border: 1px solid var(--line); border-radius: 13px; color: var(--accent); padding: 13px 15px; min-height: 148px; }
+.sampler-display-top,.sampler-display-bottom { display: flex; justify-content: space-between; align-items: center; font: 9px var(--font-mono,monospace); letter-spacing: .09em; color: var(--muted); }
+.sampler-display-top span:first-child { display: flex; align-items: center; gap: 5px; }
+.sampler-wave { width: 100%; height: 74px; display: block; color: var(--accent); }
+:root:not([data-theme="dark"]) .app[data-knob-skin="classic"] .sampler-wave { color: #4b852c; }
+.sampler-source { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sampler-field { display: flex; flex-direction: column; min-width: 0; gap: 5px; }
+.sampler-field span { color: var(--muted); font: 9px var(--font-mono,monospace); letter-spacing: .08em; display: flex; align-items: center; gap: 5px; }
+.sampler-field input { border: 1px solid var(--line); background: transparent; border-radius: 8px; padding: 8px 9px; height: 34px; min-width: 0; width: 100%; color: var(--ink); font-size: 12px; }
+.sampler-field input::placeholder { color: var(--muted-2); }
+.sampler-times { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; align-items: end; gap: 7px; }
+.sampler-import-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+.sampler-import-actions button { min-height: 29px; font-size: 10px; padding: 5px 8px; border-radius: 7px; }
+.sampler-permission { display: flex; align-items: flex-start; color: var(--muted); gap: 6px; font-size: 10px; line-height: 1.4; }
+.sampler-permission input { accent-color: #76c247; width: 12px; height: 12px; flex: 0 0 12px; margin: 1px 0 0; }
+.sampler-error { padding: 10px 12px; margin: 10px 0 0; border-left: 2px solid #ef5960; background: color-mix(in srgb,#ef5960 9%,transparent); font-size: 12px; color: var(--ink); }
+.sampler-mix { margin: 15px 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 14px; flex-wrap: wrap; }
+.sampler-knobs { display: flex; align-items: center; gap: 20px; }
+.sampler-knobs label { display: grid; grid-template-columns: auto minmax(45px,84px) auto; align-items: center; gap: 7px; color: var(--muted); font: 10px var(--font-mono,monospace); letter-spacing: .05em; }
+.sampler-knobs input { accent-color: var(--accent); width: 100%; }
+.sampler-knobs label span { min-width: 30px; color: var(--ink); }
+.sampler-sequence { overflow-x: auto; padding: 1px 1px 5px; }
+.sampler-sequence-row { min-width: 425px; display: grid; grid-template-columns: 61px repeat(16,minmax(18px,1fr)); gap: 4px; margin-bottom: 5px; align-items: center; }
+.sampler-ruler { color: var(--muted); font: 9px var(--font-mono,monospace); text-align: center; margin-bottom: 9px; }
+.sampler-ruler span:first-child { text-align: left; }
+.sampler-row-name { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-right: 5px; }
+.sampler-row-name button { border: 0; background: none; font: 11px var(--font-mono,monospace); padding: 4px; color: var(--muted); }
+.sampler-row-name button:last-child { border: 1px solid var(--line); border-radius: 5px; width: 24px; }
+.sampler-row-name button.muted { color: var(--paper); background: var(--muted); }
+.sampler-step { min-width: 0; aspect-ratio: 1; max-width: 38px; width: 100%; border: 1px solid var(--line); border-radius: 5px; background: color-mix(in srgb,var(--ink) 4%,transparent); position: relative; }
+.sampler-step.beat { border-color: var(--line-strong); }
+.sampler-step.is-on { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 -2px 0 #0002; }
+.sampler-step.is-on:after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--on-accent,var(--paper)); position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); }
+.sampler-step.is-current { outline: 2px solid #76c247; outline-offset: 0; }
+.sampler-note { margin: 11px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.sampler-spin { animation: sampler-spin .8s linear infinite; }
+@keyframes sampler-spin { to { transform: rotate(360deg); } }
+@media (max-width: 850px) { .sampler-editor { grid-template-columns: 1fr; gap: 12px; } }
+@media (max-width: 560px) { .sampler-deck { padding: 13px; } .sampler-pads { grid-template-columns: repeat(2,minmax(0,1fr)); } .sampler-heading { gap: 12px; } .sampler-knobs { gap: 9px; flex-wrap: wrap; } .sampler-times { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; } }
+@media (prefers-reduced-motion: reduce) { .sampler-spin { animation: none; } }
+
+/* The modules are separate views of the same running instrument clock. */
+.instrument-view[hidden] { display: none !important; }
+.instrument-tabs { display: flex; padding: 3px; border: 1px solid var(--line); background: color-mix(in srgb,var(--ink) 4%,transparent); border-radius: 999px; gap: 2px; flex: 0 0 auto; }
+.instrument-tabs button { border: 0; border-radius: 99px; height: 32px; padding: 0 17px; color: var(--muted); font: 600 12px var(--font-sans); background: transparent; cursor: pointer; }
+.instrument-tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent,var(--paper)); box-shadow: 0 1px 5px #0001; }
+.instrument-tabs button:focus-visible { outline: 2px solid #76c247; outline-offset: 3px; }
+.sampler-view { width: min(1120px,100%); margin: clamp(24px, 5vw, 58px) auto 0; }
+.sampler-view .sampler-deck { padding: clamp(16px,3vw,34px); }
+.sampler-sync input { background: transparent; color: var(--ink); width: 43px; border: 1px solid var(--line); border-radius: 5px; font: inherit; text-align: center; padding: 5px 1px; appearance: textfield; }
+.sampler-sync input::-webkit-inner-spin-button { appearance: none; }
+@media (max-width: 720px) {
+  .app > .instrument-topbar { height: auto; min-height: 78px; padding-top: 6px; padding-bottom: 6px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px; }
+  .instrument-topbar .brand { grid-area: 1 / 1; }
+  .instrument-topbar .topbar-nav { grid-area: 1 / 2; }
+  .instrument-topbar .instrument-tabs { grid-area: 2 / 1 / 3 / 3; justify-self: center; }
+  .instrument-tabs button { height: 27px; padding: 0 21px; }
+  .sampler-view { margin-top: 20px; }
+}
+
+.mix-deck { min-width: 0; padding: clamp(16px,3vw,34px); }
+.mix-deck button { cursor:pointer; color:var(--ink); }
+.mix-timeline { overflow-x:auto; min-width:0; }
+.mix-grid-inner { min-width:var(--mix-min); padding:0 2px 6px; }
+.mix-row { display:grid; grid-template-columns: minmax(94px,116px) repeat(var(--mix-columns),minmax(14px,1fr)); gap:4px; align-items:center; margin-bottom:5px; }
+.mix-ruler { color:var(--muted); font:10px var(--font-mono,monospace); text-align:center; }
+.mix-ruler span:first-child { text-align:left; }
+.mix-lane-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:13px 0 9px; margin-top:5px; border-top:1px solid var(--line); }
+.mix-lane-heading > div { display:flex; gap:9px; align-items:center; min-width:0; }
+.mix-lane-heading .mix-instrument-title > i { width:7px; height:7px; border-radius:50%; background:var(--line-strong); flex:0 0 7px; }
+.mix-lane-heading .mix-instrument-title > i.on { background:#76c247; box-shadow:0 0 7px #76c24770; }
+.mix-lane-heading strong { font:600 11px var(--font-mono,monospace); letter-spacing:.08em; white-space:nowrap; }
+.mix-lane-heading small { font-size:11px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mix-lane-heading button { background:transparent; border:1px solid var(--line); padding:6px 9px; border-radius:7px; display:flex; gap:5px; align-items:center; font-size:11px; white-space:nowrap; }
+.mix-label { display:flex; align-items:center; justify-content:space-between; gap:5px; padding-right:5px; min-width:0; }
+.mix-label span { text-transform:uppercase; font:11px var(--font-mono,monospace); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mix-label button { border:1px solid var(--line); border-radius:5px; background:transparent; color:var(--muted); font:10px var(--font-mono,monospace); padding:4px; min-width:22px; }
+.mix-label button[aria-pressed=true] { color:var(--paper); background:var(--muted); }
+.mix-step { min-width:0; width:100%; height:24px; border-radius:5px; border:1px solid var(--line); background:color-mix(in srgb,var(--ink) 4%,transparent); }
+.mix-step.downbeat { border-color:var(--line-strong); }
+.mix-step.is-on { background:var(--accent); border-color:var(--accent); box-shadow:inset 0 -2px 0 #0002; }
+.mix-sample-lane .mix-step.is-on { background:#76c247; border-color:#76c247; }
+.mix-step.repeat { opacity:.38; }
+.mix-lane.is-muted .mix-step { opacity:.37; }
+.mix-lane.is-muted .mix-step.repeat { opacity:.2; }
+.mix-step.mix-current { outline:2px solid #76c247; outline-offset:0; opacity:1!important; }
+.mix-step:focus-visible { outline:2px solid #76c247; outline-offset:2px; }
+@media(max-width:600px){.mix-step{height:21px}.mix-lane-heading small{display:none}.instrument-tabs button{padding-inline:16px}}
+
+/* One common transport beneath the instrument switch; no duplicated playback controls. */
+.shared-transport-wrap { position:sticky; top:58px; z-index:35; background:var(--paper); border-bottom:1px solid var(--line); }
+.shared-transport-wrap .shared-transport.card { max-width:1420px; margin:0 auto; border:0; border-radius:0; background:transparent!important; padding:8px clamp(16px,3.2vw,44px); align-items:center; gap:14px; min-height:58px; }
+.shared-transport .play-btn { height:39px; }
+.shared-transport .transport-divider { height:26px; align-self:center; width:1px; border-left:1px solid var(--line); }
+.shared-clock-field { display:flex; align-items:center; gap:8px; color:var(--muted); font:11px var(--font-mono,monospace); letter-spacing:.08em; }
+.shared-clock-field input { border:1px solid var(--line); background:color-mix(in srgb,var(--ink) 4%,transparent); border-radius:6px; min-width:0; width:56px; padding:6px 5px; height:32px; color:var(--ink); text-align:center; font-size:15px; font-weight:600; appearance:textfield; }
+.shared-clock-field input::-webkit-inner-spin-button { appearance:none; }
+.shared-clock-status { margin-left:auto; display:flex; align-items:center; gap:7px; color:var(--muted); font:10px var(--font-mono,monospace); letter-spacing:.12em; white-space:nowrap; }
+.shared-clock-status i { border-radius:50%; width:7px; height:7px; background:#76c247; }
+.drum-controls { justify-content:space-between; }
+.drum-controls .ctl-kit { margin-left:auto; }
+@media(max-width:720px) { .shared-transport-wrap { top:78px; } .shared-transport-wrap .shared-transport.card { gap:8px; min-height:52px; padding-block:6px; } .shared-clock-field { gap:4px; font-size:9px; } .shared-clock-field input { width:43px; font-size:13px; } .shared-clock-status,.shared-transport .transport-divider,.shared-transport .play-btn-kbd { display:none; } .shared-transport .transport-play-wrap { gap:5px; } .shared-transport .level-meter { display:none; } }
+
+/* Two instrument buses. Individual voice layout remains uncluttered. */
+.mix-channel-strip { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin:0 0 20px; }
+.mix-channel { display:flex; align-items:center; gap:14px; padding:9px 13px; border:1px solid var(--line); border-radius:11px; background:color-mix(in srgb,var(--ink) 3%,transparent); }
+.mix-channel-switch { display:flex; align-items:center; justify-content:center; gap:7px; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:8px; padding:7px 9px; white-space:nowrap; }
+.mix-channel-switch[aria-pressed=true] { border-color:#76c24780; }
+.mix-channel-switch[aria-pressed=true] svg { color:#76c247; }
+.mix-channel-switch strong { font-size:12px; font-weight:600; }
+.mix-channel-switch span { color:var(--muted); font:9px var(--font-mono,monospace); }
+.mix-channel-fader { display:flex; flex:1; min-width:0; align-items:center; gap:10px; }
+.mix-channel-fader input { width:100%; min-width:32px; accent-color:var(--accent); cursor:pointer; }
+.mix-channel-fader output { min-width:34px; font:11px var(--font-mono,monospace); color:var(--ink); text-align:right; }
+.mix-channel.is-off .mix-channel-fader { opacity:.55; }
+@media(max-width:600px){.mix-channel-strip{grid-template-columns:1fr;gap:6px;margin-bottom:14px}.mix-channel{padding:7px 10px}.mix-channel-switch{min-width:122px;justify-content:flex-start}}
+
+/* The exact restrained DAW playhead from the drum machine, shared by both lanes. */
+.sampler-sequence,.mix-lane { position:relative; }
+.lane-playhead.seq-playhead { top:0; bottom:0; z-index:3; }
+.mix-sample-lane .lane-playhead { --orange:#76c247; }
+
+/* A machined pushbutton, not a rotary selector. Fixed metal collar and a
+   recessed matte cap with a restrained illuminated power glyph. */
+.mix-channel-switch { position:relative; border:0!important; background:none!important; padding:0; border-radius:50%; width:58px; min-width:58px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.mix-power-switch { display:grid; place-items:center; position:relative; width:43px; height:43px; border-radius:50%; background:conic-gradient(from -35deg,#f3f4f2,#797c80 15%,#d1d2d1 33%,#fcfcfa 48%,#65686c 75%,#c9cbcc 90%,#f3f4f2); border:1px solid #525558; box-shadow:0 2px 0 #16181a,0 5px 8px #0004,inset 0 1px 1px #fff9; }
+.mix-power-face { display:grid; place-items:center; width:34px; height:34px; border-radius:50%; color:#818689; background:radial-gradient(circle at 35% 22%,#505257 0%,#282a2d 52%,#151719 100%); border:1px solid #151619; box-shadow:inset 0 1px 1px #fff4,inset 0 -3px 4px #0008,0 2px 2px #0009; transition:color .15s,box-shadow .15s,transform .15s; }
+.mix-channel-switch[aria-pressed="true"] .mix-power-face { color:#91db54; box-shadow:inset 0 1px 5px #0008,inset 0 -1px 2px #fff2,0 0 0 1px #111,0 0 4px #76c24740; transform:scale(.965); }
+.mix-channel-switch[aria-pressed="true"] .mix-power-face svg { filter:drop-shadow(0 0 3px #76c24780); }
+.mix-channel-switch:active .mix-power-face { transform:scale(.94); }
+.app[data-knob-skin="classic"] .mix-power-switch { background:conic-gradient(from -35deg,#696c70,#222428 15%,#5a5d60 35%,#737577 50%,#17191b 75%,#696c70); border-color:#303236; }
+.mix-channel-switch:focus-visible { outline:2px solid #76c247; outline-offset:3px; }
+@media(prefers-reduced-motion:reduce){.mix-power-face{transition:none}}
+
+/* Each instrument is its own compact panel. The speaker/level controls
+   belong to the instrument header, rather than a detached mixer strip. */
+.mix-instrument { padding:0 12px 10px; border:1px solid var(--line); border-radius:12px; background:color-mix(in srgb,var(--ink) 2%,transparent); margin-bottom:13px; }
+.mix-instrument-samples { background:color-mix(in srgb,#76c247 3%,transparent); }
+.mix-ruler { padding:0 13px; }
+.mix-instrument .mix-lane-heading { border:0; margin:0; padding:6px 0 11px; display:flex; gap:12px; align-items:center; justify-content:space-between; position:sticky; left:0; width:min(100%,1048px,calc(100vw - 80px)); }
+.mix-instrument .mix-lane-heading .mix-instrument-title { flex:1; min-width:92px; }
+.mix-instrument-title>div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.mix-instrument-title strong { font-size:12px; }
+.mix-instrument-title small { font-size:10px; }
+.mix-lane-heading .mix-inline-controls { flex:none; display:flex; align-items:center; gap:10px; }
+.mix-lane-heading .mix-inline-controls .mix-channel-switch { height:54px; }
+.mix-inline-level { display:grid; grid-template-columns: minmax(50px,115px) 34px; align-items:center; column-gap:5px; row-gap:4px; color:var(--muted); font:9px var(--font-mono,monospace); }
+.mix-inline-level>span { grid-column:1/-1; letter-spacing:.075em; }
+.mix-inline-level input { width:100%; min-width:50px; accent-color:var(--accent); cursor:pointer; }
+.mix-inline-level output { color:var(--ink); text-align:right; }
+.mix-instrument .mix-open { white-space:nowrap; flex:none; min-width:110px; justify-content:center; }
+@media(max-width:600px){
+  .mix-instrument { padding:0 8px 7px; }
+  .mix-ruler { padding:0 9px; }
+  .mix-instrument .mix-lane-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 6px; padding:9px 0 8px; width:min(100%,calc(100vw - 66px)); }
+  .mix-instrument .mix-inline-controls { grid-column:1/-1; gap:9px; justify-content:space-between; }
+  .mix-instrument .mix-open { grid-column:2; grid-row:1; min-width:0; }
+  .mix-inline-level { grid-template-columns:minmax(50px,90px) 32px; }
+}
+.mix-lane-heading .mix-inline-controls { gap:22px; align-items:center; padding:2px 6px; }
+.mix-selector-param { display:flex!important; flex-direction:column; align-items:center; gap:6px!important; padding:2px 0 0; }
+.mix-lane-heading .mix-selector-param .mix-channel-switch { height:46px; margin:3px 0 1px; }
+.mix-inline-controls .knob-param { min-width:64px; }
+.mix-lane-heading .mix-inline-controls .knob-value { color:var(--ink); }
+@media(max-width:600px){.mix-lane-heading .mix-inline-controls{gap:22px;justify-content:flex-start;padding:0 12px}}
+
+/* Pattern disclosure leaves only the two instrument controls on first entry. */
+.mix-pattern-body[hidden] { display:none!important; }
+.mix-pattern-body .mix-ruler { padding:0; margin:4px 0 9px; }
+.mix-instrument-actions { display:flex!important; flex-direction:column; gap:5px!important; flex:none; }
+.mix-instrument-actions button { min-width:112px; justify-content:center; }
+.mix-pattern-toggle svg { transition:transform .15s ease; }
+.mix-pattern-toggle[aria-expanded=true] svg { transform:rotate(180deg); }
+.mix-instrument:has(.mix-pattern-body[hidden]) { padding-bottom:0; }
+.mix-instrument:has(.mix-pattern-body[hidden]) .mix-lane-heading { padding-bottom:7px; }
+@media(max-width:600px){.mix-instrument .mix-instrument-actions{grid-column:2;grid-row:1;align-items:flex-end}.mix-instrument-actions button{min-width:0;font-size:10px;padding:4px 7px}.mix-instrument .mix-lane-heading{width:min(100%,calc(100vw - 72px))}}
+
+/* Quick instrument mutes on the common transport mirror the hardware controls. */
+.shared-instruments { display:flex; align-items:center; gap:5px; border-left:1px solid var(--line); padding-left:12px; }
+.shared-instrument-toggle { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:7px; padding:6px 9px; height:30px; background:transparent; color:var(--muted); font:11px var(--font-mono,monospace); cursor:pointer; }
+.shared-instrument-toggle i { width:6px; height:6px; border-radius:50%; background:var(--muted-2); opacity:.5; }
+.shared-instrument-toggle[aria-pressed=true] { color:var(--ink); background:color-mix(in srgb,var(--ink) 4%,transparent); }
+.shared-instrument-toggle[aria-pressed=true] i { opacity:1; background:#76c247; box-shadow:0 0 5px #76c24750; }
+.shared-instrument-toggle:hover { border-color:var(--line-strong); }
+.shared-instrument-toggle:focus-visible { outline:2px solid #76c247; outline-offset:2px; }
+.shared-instrument-short { display:none; }
+@media(max-width:720px){.shared-instruments{padding-left:6px;gap:3px}.shared-instrument-toggle{padding:5px 6px;gap:4px;height:27px}.shared-instrument-name{display:none}.shared-instrument-short{display:inline}}
+
+/* Independent, post-fader waveforms in the unused centre of each instrument. */
+.mix-instrument .mix-lane-heading .mix-instrument-title { flex:0 1 190px; }
+.mix-waveform { min-width:50px; flex:1 1 320px; height:58px; color:var(--ink); margin:0 8px; overflow:hidden; }
+.mix-waveform-samples { color:#76c247; }
+.mix-waveform svg { width:100%; height:100%; display:block; }
+.mix-wave-baseline { stroke:currentColor; stroke-width:.8px; opacity:.2; vector-effect:non-scaling-stroke; }
+.mix-wave-shape { fill:color-mix(in srgb,currentColor 13%,transparent); stroke:currentColor; stroke-width:1.1px; stroke-linejoin:round; opacity:.82; vector-effect:non-scaling-stroke; }
+@media(max-width:600px){
+  .mix-instrument .mix-lane-heading .mix-instrument-title{min-width:0}
+  .mix-instrument .mix-waveform{grid-column:1/-1;grid-row:2;height:39px;margin:2px 0}
+  .mix-instrument .mix-inline-controls{grid-row:3}
+}
+
+/* The name and waveform are the track itself: click to disclose its pattern. */
+.mix-instrument .mix-lane-heading .mix-track-overview { display:flex; flex:1 1 0; align-items:center; gap:9px; min-width:0; align-self:stretch; border:0; padding:4px 2px; background:transparent; color:var(--ink); text-align:left; border-radius:7px; }
+.mix-track-overview:hover { background:color-mix(in srgb,var(--ink) 3%,transparent)!important; }
+.mix-track-overview:focus-visible { outline:2px solid #76c247; outline-offset:2px; }
+.mix-track-overview .mix-instrument-title { display:flex; align-items:center; gap:9px; }
+.mix-track-overview .mix-instrument-title>span { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.mix-track-chevron { flex:none; color:var(--muted); transition:transform .15s ease; }
+.mix-track-overview[aria-expanded=true] .mix-track-chevron { transform:rotate(180deg); }
+.mix-track-overview .mix-waveform { display:block; min-width:20px; }
+@media(max-width:600px){
+  .mix-instrument .mix-lane-heading .mix-track-overview{grid-column:1/-1;grid-row:1;gap:6px;min-height:45px}
+  .mix-track-overview .mix-instrument-title{flex:0 1 115px!important}
+  .mix-track-overview .mix-waveform{height:36px;margin:0 3px}
+  .mix-instrument .mix-inline-controls{grid-row:2;grid-column:1;gap:12px;padding:2px 3px}
+  .mix-instrument .mix-instrument-actions{grid-row:2;grid-column:2}
+}
+:root[data-theme="dark"] .app[data-knob-skin="classic"] .mix-instrument {
+  background:#141516;
+}
+:root[data-theme="dark"] .app[data-knob-skin="classic"] .mix-instrument-samples {
+  background:#141516;
+}
+
+/* Rhythm-strip controls: aligned hardware bays, then one small action cluster. */
+.mix-instrument .mix-lane-heading { gap:16px; }
+.mix-lane-heading .mix-inline-controls { gap:12px; padding:2px 6px; }
+.mix-inline-controls .mix-selector-param,.mix-inline-controls .knob-param { width:64px; min-width:64px; }
+.mix-instrument .mix-instrument-actions { display:flex!important; flex-direction:row!important; align-items:center; gap:4px!important; padding:0 0 0 10px; border-left:1px solid var(--line); }
+.mix-instrument .mix-instrument-actions .mix-open { min-width:58px; height:34px; padding:0 7px; border-color:transparent; color:var(--ink-2); }
+.mix-instrument .mix-instrument-actions .mix-disclosure { min-width:33px; width:33px; height:34px; padding:0; justify-content:center; border-color:var(--line); color:var(--muted); }
+.mix-instrument .mix-instrument-actions .mix-disclosure svg { transition:transform .15s ease; }
+.mix-instrument .mix-instrument-actions .mix-disclosure[aria-expanded=true] svg { transform:rotate(180deg); }
+.mix-instrument .mix-instrument-actions button:hover { border-color:var(--line-strong); color:var(--ink); }
+.mix-track-overview:focus-visible { outline:1px solid var(--line-strong); outline-offset:-1px; }
+@media(max-width:600px){.mix-instrument .mix-lane-heading{gap:4px 8px}.mix-lane-heading .mix-inline-controls{gap:9px;padding:2px}.mix-instrument .mix-instrument-actions{padding-left:6px;align-items:center}.mix-instrument .mix-instrument-actions .mix-open{min-width:45px;padding:0 4px}.mix-instrument .mix-instrument-actions .mix-disclosure{width:29px;min-width:29px}}
+/* Winter dark uses the same uninterrupted black chassis as the drum machine. */
+:root[data-theme="dark"] .app[data-knob-skin="silver"] .mix-instrument,
+:root[data-theme="dark"] .app[data-knob-skin="silver"] .mix-instrument-samples { background:var(--paper); }
+/* Light sticky transport is part of the same white header in both themes. */
+:root:not([data-theme="dark"]) .app .shared-transport-wrap { background:#fff; }
+.sampler-permission { margin:0; }
