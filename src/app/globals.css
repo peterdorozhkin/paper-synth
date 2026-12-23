@@ -4698,6 +4698,7 @@ body { background-image: none; }
 /* Square, compact hardware-style pads: keep every group on the same grid,
    including a final partial group. More steps fit without stretching. */
 .seq-inner { --seq-group-gap: 9px; }
+@media (min-width: 701px) { .seq-row .row-label { width: 106px; } }
 .step-groups { gap: var(--seq-group-gap); max-width: var(--grid-max-width); }
 .step { height: auto; aspect-ratio: 1; border-radius: 5px; }
 .row-main { height: 30px; }
