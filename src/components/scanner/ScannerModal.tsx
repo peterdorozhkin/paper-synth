@@ -42,6 +42,7 @@ import {
 } from "@/lib/cv";
 import { defaultQuad, type Point, type Quad } from "@/lib/geometry";
 import {
+  createOcrBudget,
   recognizePageConfig,
   recognizeSongFromPage,
   type OcrResult,
@@ -200,6 +201,7 @@ export function ScannerModal({
   const detectIdRef = useRef(0);
   const extractIdRef = useRef(0);
   const ocrIdRef = useRef(0);
+  const ocrAbortRef = useRef<AbortController | null>(null);
   const detectAutoRef = useRef(false);
   const ocrAutoRef = useRef(false);
 
@@ -303,6 +305,7 @@ export function ScannerModal({
     ocrAutoRef.current = false;
     detectIdRef.current += 1;
     extractIdRef.current += 1;
+    ocrAbortRef.current?.abort();
     ocrIdRef.current += 1;
     setSource(nextSource);
     setConfig(defaults.current);
@@ -404,6 +407,7 @@ export function ScannerModal({
 
   const retake = useCallback(() => {
     stopStream();
+    ocrAbortRef.current?.abort();
     ocrIdRef.current += 1;
     extractIdRef.current += 1;
     detectIdRef.current += 1;
@@ -446,6 +450,10 @@ export function ScannerModal({
         // Keep the previous grid estimate if the corner adjustment is invalid.
       }
     }
+    ocrAbortRef.current?.abort();
+    const controller = new AbortController();
+    ocrAbortRef.current = controller;
+    const budget = createOcrBudget(controller.signal);
     const requestId = (ocrIdRef.current += 1);
     setOcrState("running");
     setOcrError(null);
@@ -454,7 +462,7 @@ export function ScannerModal({
 
     try {
       if (quadsRef.current.length > 1) {
-        const result = await recognizeSongFromPage(src.canvas, quadsRef.current[0], false, quadsRef.current);
+        const result = await recognizeSongFromPage(src.canvas, quadsRef.current[0], false, quadsRef.current, budget);
         if (!mountedRef.current || requestId !== ocrIdRef.current) return;
         setSongOcrInfo(result);
         setOcrState("done");
@@ -471,7 +479,7 @@ export function ScannerModal({
       }
 
       const strip = warpHeaderStrip(cv, src.canvas, targetQuad);
-      const result = await recognizePageConfig(src.canvas, targetQuad, strip);
+      const result = await recognizePageConfig(src.canvas, targetQuad, strip, budget);
       if (!mountedRef.current || requestId !== ocrIdRef.current) return;
       setOcrInfo(result);
       setOcrState("done");
@@ -486,7 +494,17 @@ export function ScannerModal({
       if (!mountedRef.current || requestId !== ocrIdRef.current) return;
       setOcrError("Couldn’t read the config — fill in the fields by hand.");
       setOcrState("error");
+    } finally {
+      if (ocrAbortRef.current === controller) ocrAbortRef.current = null;
     }
+  }, []);
+
+  const skipOcr = useCallback(() => {
+    ocrIdRef.current += 1;
+    ocrAbortRef.current?.abort();
+    ocrAbortRef.current = null;
+    setOcrError("Text reading skipped — use the detected grid and check BPM manually.");
+    setOcrState("error");
   }, []);
 
   // --------------------------------------------------------------- effects ---
@@ -514,6 +532,7 @@ export function ScannerModal({
     return () => {
       cancelled = true;
       mountedRef.current = false;
+      ocrAbortRef.current?.abort();
       stopStream();
     };
   }, [autoStart, loadDemo, stopStream]);
@@ -1064,6 +1083,7 @@ export function ScannerModal({
                     <>
                       <LoaderCircle size={15} className="spin" />
                       <span>Reading handwritten config…</span>
+                      <button type="button" className="panel-mini-btn ocr-skip" onClick={skipOcr}>Skip</button>
                     </>
                   ) : ocrState === "done" && recognized.length > 0 ? (
                     <>

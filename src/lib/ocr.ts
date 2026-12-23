@@ -192,14 +192,40 @@ export function mergeConfig(base: ScanConfig, fields: Partial<ScanConfig>): Scan
 }
 
 function scoreParsed(parsed: OcrParse, confidence: number): number {
-  return countParsedFields(parsed.fields) * 100 + confidence;
+  return (parsed.fields.bpm !== undefined ? 1000 : 0) + countParsedFields(parsed.fields) * 100 + confidence;
+}
+
+// Shared deadline across all text passes. Grid extraction is independent.
+export const OCR_BUDGET_MS = 12000;
+export type OcrBudget = { deadline: number; signal?: AbortSignal };
+export function createOcrBudget(signal?: AbortSignal): OcrBudget {
+  return { deadline: Date.now() + OCR_BUDGET_MS, signal };
+}
+function hasTime(budget: OcrBudget) {
+  return !budget.signal?.aborted && Date.now() < budget.deadline;
+}
+class OcrInterrupted extends Error {}
+
+function withinBudget<T>(promise: Promise<T>, budget: OcrBudget): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const stop = () => { cleanup(); reject(new OcrInterrupted("OCR time limit or cancellation")); };
+    const timer = setTimeout(stop, Math.max(0, budget.deadline - Date.now()));
+    const cleanup = () => { clearTimeout(timer); budget.signal?.removeEventListener("abort", stop); };
+    budget.signal?.addEventListener("abort", stop, { once: true });
+    if (!hasTime(budget)) stop();
+    promise.then(resolve, reject);
+    // Clean up listeners on both completion and failure without leaving a rejection unhandled.
+    promise.then(cleanup, cleanup);
+    // The timer/abort also performs cleanup even if a worker never responds.
+    if (!hasTime(budget)) cleanup();
+  });
 }
 
 let workerPromise: Promise<any> | null = null;
 
-async function getOcrWorker(): Promise<any> {
+function getOcrWorker(): Promise<any> {
   if (workerPromise) return workerPromise;
-  workerPromise = (async () => {
+  const pending = (async () => {
     const mod: any = await import("tesseract.js");
     const Tesseract = mod.default ?? mod;
     const origin = window.location.origin + basePath;
@@ -210,12 +236,36 @@ async function getOcrWorker(): Promise<any> {
       workerBlobURL: true,
       gzip: true,
       logger: () => {},
+      errorHandler: () => {},
     });
   })();
-  workerPromise.catch(() => {
-    workerPromise = null;
-  });
-  return workerPromise;
+  workerPromise = pending;
+  pending.catch(() => { if (workerPromise === pending) workerPromise = null; });
+  return pending;
+}
+
+// Cancel a stalled worker and let the next scan start with a clean instance.
+function retireWorker(pending: Promise<any>) {
+  if (workerPromise !== pending) return;
+  workerPromise = null;
+  void pending.then(worker => worker.terminate()).catch(() => {});
+}
+
+async function readPass(canvas: HTMLCanvasElement, psm: string, budget: OcrBudget) {
+  if (!hasTime(budget)) throw new OcrInterrupted();
+  const pending = getOcrWorker();
+  try {
+    const worker = await withinBudget(pending, budget);
+    if (!hasTime(budget)) throw new OcrInterrupted();
+    return await withinBudget((async () => {
+      await worker.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: "1" });
+      if (!hasTime(budget)) throw new OcrInterrupted();
+      return worker.recognize(canvas);
+    })(), budget) as { data: { text?: string; confidence?: number } };
+  } catch (error) {
+    if (error instanceof OcrInterrupted) retireWorker(pending);
+    throw error;
+  }
 }
 
 /** Creates a high-contrast copy of the header strip to help OCR on photos. */
@@ -273,11 +323,11 @@ function enhanceStrip(source: HTMLCanvasElement): HTMLCanvasElement {
  */
 export async function recognizeConfigFromStrip(
   strip: HTMLCanvasElement,
+  budget = createOcrBudget(),
 ): Promise<OcrResult> {
-  const worker = await getOcrWorker();
   const attempts: Array<{ canvas: HTMLCanvasElement; psm: string }> = [
-    { canvas: strip, psm: "11" },
     { canvas: strip, psm: "6" },
+    { canvas: strip, psm: "11" },
   ];
 
   let best: OcrResult = {
@@ -292,34 +342,26 @@ export async function recognizeConfigFromStrip(
 
   for (const attempt of attempts) {
     try {
-      await worker.setParameters({
-        tessedit_pageseg_mode: attempt.psm,
-        preserve_interword_spaces: "1",
-      });
-      const { data } = await worker.recognize(attempt.canvas);
-      const parsed = parseConfigText(data.text ?? "");
+      const { data } = await readPass(attempt.canvas, attempt.psm, budget);
+      const parsed = parseConfigText(data.text ?? "", false);
       const confidence = Number(data.confidence ?? 0);
       const score = scoreParsed(parsed, confidence);
       if (score > bestScore) {
         bestScore = score;
         best = { ...parsed, confidence, engineText: data.text ?? "" };
       }
-      if (countParsedFields(parsed.fields) === 4) break;
+      if (parsed.fields.bpm !== undefined) break;
     } catch {
       // Try the next pass; a failed OCR pass should never block the scanner.
     }
   }
 
-  if (countParsedFields(best.fields) < 3) {
+  if (best.fields.bpm === undefined && hasTime(budget)) {
     // One more try on a contrast-stretched copy.
     try {
-      await worker.setParameters({
-        tessedit_pageseg_mode: "11",
-        preserve_interword_spaces: "1",
-      });
       const enhanced = enhanceStrip(strip);
-      const { data } = await worker.recognize(enhanced);
-      const parsed = parseConfigText(data.text ?? "");
+      const { data } = await readPass(enhanced, "11", budget);
+      const parsed = parseConfigText(data.text ?? "", false);
       const confidence = Number(data.confidence ?? 0);
       const score = scoreParsed(parsed, confidence);
       if (score > bestScore) {
@@ -337,10 +379,11 @@ export async function recognizePageConfig(
   canvas: HTMLCanvasElement,
   grid: import("./geometry").Quad,
   strip: HTMLCanvasElement | null,
+  budget = createOcrBudget(),
 ): Promise<OcrResult> {
-  const local = strip ? await recognizeConfigFromStrip(strip) : null;
-  if (local && countParsedFields(local.fields) === 4) return local;
-  const page = await recognizeSongFromPage(canvas, grid, true);
+  const local = strip ? await recognizeConfigFromStrip(strip, budget) : null;
+  if (local && (local.fields.bpm !== undefined || !hasTime(budget))) return local;
+  const page = await recognizeSongFromPage(canvas, grid, true, [grid], budget);
   if (!local) return page;
   // A stray A/B/C in a drawing is not a patch label.
   const labelled = parseConfigText(local.engineText, false);
@@ -413,17 +456,17 @@ export async function recognizeSongFromPage(
   grid?: import("./geometry").Quad,
   configOnly = false,
   grids: import("./geometry").Quad[] = grid ? [grid] : [],
+  budget = createOcrBudget(),
 ): Promise<SongOcrResult> {
-  const worker = await getOcrWorker();
   const best: SongOcrResult = {
     fields: {}, numbers: [], patchLetter: null, raw: "", title: null,
     arrangement: [], confidence: 0, engineText: "",
   };
   const quality: Partial<Record<keyof ScanConfig | "title" | "arrangement", number>> = {};
   const runAttempt = async (input: HTMLCanvasElement, psm: string, regionBonus = 0, bpmOnly = false) => {
+    if (!hasTime(budget)) return;
     try {
-      await worker.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: "1" });
-      const { data } = await worker.recognize(input);
+      const { data } = await readPass(input, psm, budget);
       const text = data.text ?? "";
       const parsed = parseSongText(text);
       const confidence = Number(data.confidence ?? 0);
@@ -467,19 +510,30 @@ export async function recognizeSongFromPage(
     const right = Math.min(canvas.width, Math.max(...points.map(p => p.x)) + 4);
     const regions = [
       [0, 0, canvas.width, top],
-      [0, bottom, canvas.width, canvas.height - bottom],
       [right, top, canvas.width - right, bottom - top],
+      [0, bottom, canvas.width, canvas.height - bottom],
       [0, top, left, bottom - top],
     ].filter(([, , w, h]) => w > 35 && h > 35);
     // Use full-resolution text outside the detected grids before trying the noisy page.
     // Limit each OCR image to ~1600 pixels on its longest edge.
     const strips = regions.map(([x, y, w, h]) => crop(canvas, x, y, w, h, Math.min(1.5, 1600 / Math.max(w, h))));
-    for (const strip of strips) {
-      await runAttempt(strip, "6", 18);
-      if (configOnly && countParsedFields(best.fields) === 4) return best;
-      if (!configOnly && best.title && complete() && countParsedFields(best.fields) === 4) break;
+    for (let index = 0; index < strips.length; index++) {
+      await runAttempt(strips[index], "6", 18);
+      if (!hasTime(budget) || (complete() && (configOnly || best.title))) return best;
+      if (index === 0 && top > 50 && best.fields.bpm === undefined) {
+        // Read the large tempo line near the left header before spending time
+        // scanning blank margins. Keep the label, not just the digits.
+        const x = 0, y = Math.floor(top * .30);
+        const w = Math.min(canvas.width, Math.max(left + 45, Math.round(canvas.width * .42)));
+        const h = Math.max(20, Math.floor(top * .55));
+        await runAttempt(crop(canvas, x, y, w, h, Math.min(2.4, 1600 / Math.max(w, h))), "6", 32, true);
+      }
+      if (!hasTime(budget) || (complete() && (configOnly || best.title))) return best;
+      // A song with the title and order already found does not need OCR of
+      // empty bottom/left margins just because an optional tempo was unclear.
+      if (!configOnly && best.title && best.arrangement.length) break;
     }
-    if (top > 50 && best.fields.bpm === undefined) {
+    if (hasTime(budget) && top > 50 && best.fields.bpm === undefined) {
       // A printed or handwritten BPM often sits alone below TITLE at the left.
       // Isolating it from the optional config fields improves recognition of
       // the label without guessing an unlabelled number or replacing SONG/title.
@@ -491,12 +545,14 @@ export async function recognizeSongFromPage(
         await runAttempt(crop(canvas, 0, y, headerWidth, top - y, scale), "11", 24, true);
       }
     }
+    if (!hasTime(budget) || (!configOnly && best.title && best.arrangement.length)) return best;
     if (!complete() || (!configOnly && !best.title)) {
       for (const strip of strips) {
         await runAttempt(enhanceStrip(strip), "11", 12);
-        if (complete() && (configOnly || best.title)) break;
+        if (!hasTime(budget) || (complete() && (configOnly || best.title))) break;
       }
     }
+    if (!hasTime(budget)) return best;
     if (!complete()) {
       // Lighting gradients and faint ruled paper can obscure the handwritten labels.
       const page = inkPage(canvas);
@@ -504,20 +560,21 @@ export async function recognizeSongFromPage(
         // Read the header at two aspect ratios for narrow handwritten digits.
         for (const stretch of [0.85, 1.5, 1]) {
           await runAttempt(crop(page, 0, 0, canvas.width, top - 4, 0.45, stretch), "6", 22);
-          if (best.fields.bpm && (configOnly || best.title)) break;
+          if (!hasTime(budget) || (best.fields.bpm && (configOnly || best.title))) break;
         }
       }
       for (const [x, y, w, h] of regions) {
         await runAttempt(crop(page, x, y, w, h, Math.min(1.3, 1600 / Math.max(w, h))), "6", 8);
-        if (complete()) break;
+        if (!hasTime(budget) || complete()) break;
       }
     }
-    if (complete()) return best;
+    if (complete() || !hasTime(budget)) return best;
   }
+  if (!hasTime(budget)) return best;
   const whole = crop(canvas, 0, 0, canvas.width, canvas.height, Math.min(1, 1800 / Math.max(canvas.width, canvas.height)));
   await runAttempt(whole, "11");
-  if (!complete()) await runAttempt(whole, "6");
-  if (!complete()) await runAttempt(enhanceStrip(whole), "11");
+  if (!complete() && hasTime(budget)) await runAttempt(whole, "6");
+  if (!complete() && hasTime(budget)) await runAttempt(enhanceStrip(whole), "11");
 
   return best;
 }
