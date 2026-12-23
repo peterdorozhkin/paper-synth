@@ -4718,14 +4718,17 @@ body { background-image: none; }
   --ink: #fff;
   --on-accent: #fff;
   --outline: #a7aaa7;
-  background: #f0f1ee;
+  background: var(--paper);
   color: #17191b;
   color-scheme: light;
 }
 :root:not([data-theme="dark"]) .app[data-knob-skin="silver"] .scan-modal { --accent: #17191b; --accent-soft: #35383a; --on-accent: #fff; }
 :root:not([data-theme="dark"]) .app[data-knob-skin="classic"] .scan-modal { --accent: #48792d; --accent-soft: #386023; --on-accent: #fff; }
-:root:not([data-theme="dark"]) .scan-modal :is(.scan-head, .scan-panel) { background: #fff; }
-:root:not([data-theme="dark"]) .scan-modal .scan-stage { background: #f0f1ee; }
+/* The scanner workspace is the same paper surface as the sequencer. */
+.app .scan-modal, .app .scan-modal :is(.scan-head, .scan-panel, .scan-stage) { background: var(--paper); }
+:root:not([data-theme="dark"]) .app[data-knob-skin="silver"] .scan-modal .scan-head { background: #fff; }
+:root:not([data-theme="dark"]) .scan-modal :is(.scan-field input, .scan-field select, .mini-pattern) { background: #fff; }
+:root[data-theme="dark"] .scan-modal :is(.scan-field input, .scan-field select) { background: #191b1d; }
 :root:not([data-theme="dark"]) .scan-modal .camera-frame {
   --paper-rgb: 246, 247, 242;
   --paper-2: #f6f7f2;
@@ -4738,7 +4741,7 @@ body { background-image: none; }
 .scan-modal .camera-message--overlay { background: rgba(16, 18, 20, .8); }
 :root:not([data-theme="dark"]) .scan-modal .review-frame { box-shadow: 0 16px 38px -25px #17191b70; }
 :root:not([data-theme="dark"]) .scan-modal .scan-select select option { background: #fff; color: #17191b; }
-:root:not([data-theme="dark"]) .scan-modal .mini-pattern { background: #f3f4f1; }
+
 :root:not([data-theme="dark"]) .scan-modal .scan-extra-label circle { fill: #fff; }
 :root:not([data-theme="dark"]) .scan-modal :is(.panel-error, .ocr-status--error, .detect-chip--not-found) { color: #994128; }
 :root:not([data-theme="dark"]) .scan-modal :is(.shutter-btn, .apply-btn):hover:not(:disabled) { background: var(--accent-soft); }
