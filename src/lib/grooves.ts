@@ -112,7 +112,12 @@ function grooveTitles(kit: KitId, previous: (string | undefined)[], random: () =
 /** Generate only after client hydration; keep SSR deterministic. */
 export function createStarterGroove(previousTitle?: string | string[], random = Math.random, now = Date.now()): { page: Page; song: Song } {
   const previousTitles = Array.isArray(previousTitle) ? previousTitle : [previousTitle];
-  const style = GROOVES[Math.floor(random() * GROOVES.length)];
+  // Favour a full 16-step bar, with longer variations and an occasional short loop.
+  const roll = random();
+  const steps = roll < .10 ? 8 : roll < .70 ? 16 : 32;
+  const styles = GROOVES.filter(groove => groove.steps === steps);
+  const position = steps === 8 ? roll / .10 : steps === 16 ? (roll - .10) / .60 : (roll - .70) / .30;
+  const style = styles[Math.min(styles.length - 1, Math.floor(position * styles.length))];
   const pattern = buildPattern(style, random);
   const kit = KITS[style.kit];
   const settings = defaultTrackSettings();
