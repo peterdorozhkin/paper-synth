@@ -72,6 +72,11 @@ export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine 
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
       ctx.fill();
+      // A small red core, with the white sun visibly surrounding it.
+      ctx.fillStyle = "#e63946";
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius * .31, 0, 2 * Math.PI);
+      ctx.fill();
 
       // A rotating, mirrored spectrum sits behind the foreground ridges.
       if (playing && engine) {
