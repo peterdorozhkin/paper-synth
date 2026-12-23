@@ -95,10 +95,36 @@ export function Studio() {
   const samplerRef = useRef<SamplerData | null>(null);
   const samplerControls = useRef<SamplerControls | null>(null);
   const [samplerSnapshot, setSamplerSnapshot] = useState<SamplerData | null>(null);
-  const handleInstrument = useCallback((next: "drums" | "sampler" | "mix") => {
+  const selectInstrument = useCallback((next: "drums" | "sampler" | "mix") => {
     setInstrument(next);
     if (next !== "drums") samplerControls.current?.enable();
   }, []);
+  const handleInstrument = useCallback((next: "drums" | "sampler" | "mix") => {
+    selectInstrument(next);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("view") !== next) {
+      url.searchParams.set("view", next);
+      window.history.pushState(null, "", url);
+    }
+  }, [selectInstrument]);
+
+  // A shareable URL is the source of truth for the active instrument, while
+  // native history updates preserve the running Web Audio session.
+  useEffect(() => {
+    const sync = () => {
+      const url = new URL(window.location.href);
+      const value = url.searchParams.get("view");
+      const next = value === "sampler" || value === "mix" ? value : "drums";
+      selectInstrument(next);
+      if (value !== next) {
+        url.searchParams.set("view", next);
+        window.history.replaceState(window.history.state, "", url);
+      }
+    };
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, [selectInstrument]);
   const handleSamplerData = useCallback((data: SamplerData) => {
     samplerRef.current = data;
     setSamplerSnapshot(data);
