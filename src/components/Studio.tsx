@@ -40,7 +40,7 @@ import {
 } from "@/lib/types";
 import { Collection } from "./Collection";
 import dynamic from "next/dynamic";
-import { instagram, withBasePath } from "@/lib/site";
+import { instagram } from "@/lib/site";
 import { Logo } from "./Logo";
 import { KeyboardPads } from "./KeyboardPads";
 import { AmbientField } from "./AmbientField";
@@ -659,7 +659,7 @@ export function Studio() {
             <CircleHelp size={15} />
             <span>How it works</span>
           </button>
-          <a className="top-link" aria-label="Template" href={withBasePath("/template/")} target="_blank" rel="noreferrer">
+          <a className="top-link" aria-label="Template" href="/template/" target="_blank" rel="noreferrer">
             <Printer size={15} />
             <span>Template</span>
           </a>
@@ -677,7 +677,7 @@ export function Studio() {
             <h1 id="hero-title" style={{ fontFamily: "var(--font-hero, var(--font-sans))" }}>paper <mark style={{ fontFamily: "inherit" }}>synth</mark></h1>
             <p className="byline"><em>Fill in squares on graph paper, scan the page, and hear your rhythm come to life as a loop.</em></p>
           </div>
-          {silver ? <Signal engineRef={engineRef} active={isPlaying} /> : <RetroEqualizer engineRef={engineRef} active={isPlaying} />}
+          {silver ? <Signal engineRef={engineRef} active={isPlaying} recording={recording} /> : <RetroEqualizer engineRef={engineRef} active={isPlaying} />}
           <div className="hero-side">
             <p>Edit your beat and export it as WAV or MIDI.</p>
             <div className="hero-actions">
@@ -928,7 +928,7 @@ export function Studio() {
                 <circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none" />
               </svg>
             </a>
-            <a href={withBasePath("/template/")} target="_blank" rel="noreferrer">
+            <a href="/template/" target="_blank" rel="noreferrer">
               Printable template
               <ArrowUpRight size={12} />
             </a>
