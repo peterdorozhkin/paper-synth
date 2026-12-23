@@ -1382,15 +1382,15 @@ a {
 /* =========================================================== scan card ==== */
 
 .scan-card {
-  --paper-rgb: 247, 245, 239;
-  --ink-rgb: 243, 241, 233;
+  --paper-rgb: 246, 247, 242;
+  --ink-rgb: 246, 247, 242;
   --accent: #d7ff3f;
   --accent-soft: #e9ff9a;
   --orange: #ff5c2b;
-  --on-accent: #12110e;
-  --paper-2: #f4f2ea;
-  --paper-3: #1c1b16;
-  --ink: #12110e;
+  --on-accent: #151719;
+  --paper-2: #f6f7f2;
+  --paper-3: #202225;
+  --ink: #151719;
   --ink-2: rgba(var(--paper-rgb), 0.8);
   --muted: rgba(var(--paper-rgb), 0.55);
   --muted-2: rgba(var(--paper-rgb), 0.35);
@@ -1400,7 +1400,7 @@ a {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 26px;
-  background: var(--dark);
+  background: #17191b;
   color: var(--paper-2);
   box-shadow: 0 30px 50px -34px rgba(0, 0, 0, 0.75);
 }
@@ -1920,15 +1920,15 @@ a {
 
 .scan-modal {
   --outline: #fff;
-  --paper-rgb: 247, 245, 239;
-  --ink-rgb: 243, 241, 233;
+  --paper-rgb: 246, 247, 242;
+  --ink-rgb: 246, 247, 242;
   --accent: #d7ff3f;
   --accent-soft: #e9ff9a;
   --orange: #ff5c2b;
-  --on-accent: #12110e;
-  --paper-2: #f4f2ea;
-  --paper-3: #1c1b16;
-  --ink: #12110e;
+  --on-accent: #151719;
+  --paper-2: #f6f7f2;
+  --paper-3: #202225;
+  --ink: #151719;
   --ink-2: rgba(var(--paper-rgb), 0.8);
   --muted: rgba(var(--paper-rgb), 0.6);
   --muted-2: rgba(var(--paper-rgb), 0.4);
@@ -2469,7 +2469,7 @@ a {
   overflow-y: auto;
   padding: 24px 22px 28px;
   border-left: 1px solid var(--dark-line);
-  background: #14130f;
+  background: #17191b;
   scrollbar-width: thin;
   scrollbar-color: rgba(var(--paper-rgb), 0.18) transparent;
 }
@@ -2768,7 +2768,7 @@ a {
 }
 
 .scan-select select option {
-  background: #1c1b16;
+  background: #202225;
   color: var(--paper-2);
 }
 
@@ -4703,3 +4703,43 @@ body { background-image: none; }
 .step { height: auto; aspect-ratio: 1; border-radius: 5px; }
 .row-main { height: 30px; }
 @media (max-width: 700px) { .seq-inner { --seq-group-gap: 6px; } .row-main { height: 32px; } }
+
+/* OCR is optional: keep the exit visible even on narrow review panels. */
+.ocr-skip { margin-left: auto; height: 23px; flex: none; }
+
+/* Scanner follows the studio's light/dark setting. Keep the camera image and
+   its viewfinder controls high-contrast even against the white workspace. */
+:root:not([data-theme="dark"]) .app .scan-modal {
+  --paper-rgb: 23, 25, 27;
+  --ink-rgb: 23, 25, 27;
+  --paper-2: #17191b;
+  --paper-3: #eef0ed;
+  --dark-line: rgba(23, 25, 27, .12);
+  --ink: #fff;
+  --on-accent: #fff;
+  --outline: #a7aaa7;
+  background: #f0f1ee;
+  color: #17191b;
+  color-scheme: light;
+}
+:root:not([data-theme="dark"]) .app[data-knob-skin="silver"] .scan-modal { --accent: #17191b; --accent-soft: #35383a; --on-accent: #fff; }
+:root:not([data-theme="dark"]) .app[data-knob-skin="classic"] .scan-modal { --accent: #48792d; --accent-soft: #386023; --on-accent: #fff; }
+:root:not([data-theme="dark"]) .scan-modal :is(.scan-head, .scan-panel) { background: #fff; }
+:root:not([data-theme="dark"]) .scan-modal .scan-stage { background: #f0f1ee; }
+:root:not([data-theme="dark"]) .scan-modal .camera-frame {
+  --paper-rgb: 246, 247, 242;
+  --paper-2: #f6f7f2;
+  --accent: #f6f7f2;
+  --ink: #151719;
+  box-shadow: 0 16px 38px -25px #17191b70;
+}
+:root:not([data-theme="dark"]) .app[data-knob-skin="classic"] .scan-modal .camera-frame { --accent: #82c843; }
+.scan-modal .camera-message { background: #131517; }
+.scan-modal .camera-message--overlay { background: rgba(16, 18, 20, .8); }
+:root:not([data-theme="dark"]) .scan-modal .review-frame { box-shadow: 0 16px 38px -25px #17191b70; }
+:root:not([data-theme="dark"]) .scan-modal .scan-select select option { background: #fff; color: #17191b; }
+:root:not([data-theme="dark"]) .scan-modal .mini-pattern { background: #f3f4f1; }
+:root:not([data-theme="dark"]) .scan-modal .scan-extra-label circle { fill: #fff; }
+:root:not([data-theme="dark"]) .scan-modal :is(.panel-error, .ocr-status--error, .detect-chip--not-found) { color: #994128; }
+:root:not([data-theme="dark"]) .scan-modal :is(.shutter-btn, .apply-btn):hover:not(:disabled) { background: var(--accent-soft); }
+:root:not([data-theme="dark"]) .scan-modal .stage-btn--primary:hover:not(:disabled) { background: #35383a; border-color: #35383a; }
