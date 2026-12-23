@@ -45,6 +45,7 @@ export const Sequencer = memo(function Sequencer({
   const steps = page.steps;
   const groups = Math.max(1, Math.ceil(steps / 4));
   const compact = steps > 16;
+  const maxPad = Math.max(28, Math.min(44, 48 - Math.floor(steps / 2)));
   const activeCount = TRACKS.reduce(
     (sum, track) => sum + page.pattern[track.id].slice(0, steps).filter(Boolean).length,
     0,
@@ -128,9 +129,9 @@ export const Sequencer = memo(function Sequencer({
       return `minmax(0, calc((100% - ${groups - 1} * var(--seq-group-gap) - ${(steps - groups) * 4}px) * ${count / steps} + ${(count - 1) * 4}px))`;
     }).join(" "),
     "--last-count": steps % 4 || 4,
-    "--grid-max-width": `calc(${steps * 30 + (steps - groups) * 4}px + ${groups - 1} * var(--seq-group-gap))`,
+    "--grid-max-width": `calc(${steps * maxPad + (steps - groups) * 4}px + ${groups - 1} * var(--seq-group-gap))`,
     "--mobile-width": `${84 + steps * 24 + (groups - 1) * 6}px`,
-    "--desktop-width": `${180 + steps * 22 + (groups - 1) * 9}px`,
+    "--desktop-width": `${158 + steps * 22 + (groups - 1) * 9}px`,
   } as CSSProperties;
 
   return (
@@ -213,7 +214,7 @@ export const Sequencer = memo(function Sequencer({
             </div>
           </div>
 
-          {TRACKS.map((track, trackIndex) => {
+          {TRACKS.map((track) => {
             const isSelected = selectedTrack === track.id;
             const isMuted = mutes[track.id];
             return (
@@ -231,7 +232,6 @@ export const Sequencer = memo(function Sequencer({
                     aria-label={`Select voice ${track.name} and preview`}
                     title={`${track.note} — ${track.hint}`}
                   >
-                    <span className="row-num">{pad2(trackIndex + 1)}</span>
                     <span className="row-text">
                       <span className="row-name">{track.name}</span>
                       <span className="row-name row-short" aria-hidden="true">
