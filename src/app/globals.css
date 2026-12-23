@@ -330,29 +330,17 @@ a {
 .hero h1 {
   margin: 0;
   white-space: nowrap;
-  font: 700 clamp(52px, 6.2vw, 88px)/1 var(--font-sans);
+  font: 700 clamp(50px, 6vw, 84px)/1 var(--font-hero), var(--font-sans);
   letter-spacing: -.075em;
 }
 
 .hero mark {
   display: inline-block;
-  position: relative;
-  isolation: isolate;
-  padding: 0 .28em 0 .08em;
-  font: 700 1.09em/.94 var(--font-hand);
-  letter-spacing: -.045em;
+  padding: 0;
+  font: 400 1em/1 var(--font-hero), var(--font-sans);
+  letter-spacing: -.075em;
   background: transparent;
-  color: #141510;
-  transform: rotate(-2.5deg);
-}
-
-.hero mark::before {
-  content: "";
-  position: absolute;
-  inset: 10% 0 -12%;
-  z-index: -1;
-  background: var(--accent);
-  clip-path: polygon(0 1%, 100% 0, 99% 97%, 1% 100%);
+  color: var(--accent);
 }
 
 .hero-copy { width: min-content; }
@@ -4574,7 +4562,6 @@ body { background-image: none; }
 .app[data-knob-skin="classic"] .knobs-grid { background: transparent; border-color: transparent; box-shadow: none; }
 
 /* Keep labels legible against the inverted monochrome active surfaces. */
-.app[data-knob-skin="silver"] .hero mark,
 .app[data-knob-skin="silver"] .hero-actions button:hover,
 .app[data-knob-skin="silver"] .play-btn .play-btn-icon { color: var(--on-accent); }
 
