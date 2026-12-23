@@ -19,6 +19,7 @@ export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine 
     let phase = 0;
     let last = 0;
     let level = 0;
+    let corePulse = .53;
     let ink = "";
     const sun = "#ffffff";
     let scale = 1;
@@ -60,7 +61,8 @@ export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine 
       ctx.translate(0, inset);
       const cx = w * .67;
       const cy = h * .38;
-      const radius = Math.min(w * .115, h * .21) * (1 + bass * .23);
+      const baseRadius = Math.min(w * .115, h * .21);
+      const radius = baseRadius * (1 + bass * .23);
       const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(h * .62, w * .32));
       glow.addColorStop(0, sun);
       glow.addColorStop(1, sun + "00");
@@ -72,11 +74,14 @@ export function Signal({ engineRef, active }: { engineRef: RefObject<DrumEngine 
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
       ctx.fill();
-      // A red core breathes with the audio clock; the white rim stays visible.
+      // A green core breathes gently with the audio clock. A low-pass
+      // envelope keeps the motion soft, even across a short pattern loop.
       const cursor = engine?.getPlaybackCursor();
       const beat = cursor ? .5 + .5 * Math.cos(2 * Math.PI * ((cursor.step % 4 + cursor.progress) / 4)) : 0;
-      const coreRadius = radius * (.46 + .16 * beat + .10 * Math.min(1, bass + level));
-      ctx.fillStyle = "#e63946";
+      const targetPulse = .53 + .08 * beat + .04 * Math.min(1, bass + level);
+      corePulse = engine ? corePulse + (targetPulse - corePulse) * (1 - Math.exp(-elapsed * 5)) : .53;
+      const coreRadius = baseRadius * corePulse;
+      ctx.fillStyle = "#82c843";
       ctx.beginPath();
       ctx.arc(cx, cy, coreRadius, 0, 2 * Math.PI);
       ctx.fill();
