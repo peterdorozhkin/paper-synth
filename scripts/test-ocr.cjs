@@ -20,6 +20,11 @@ assert.equal(sheet.title, 'FIRST SONG');
 assert.equal(sheet.arrangement.join(''), '11211');
 assert.deepEqual(sheet.fields, { bpm: 116 });
 assert.equal(parseSongText('TITLE: NIGHT SONG SONG: 121').title, 'NIGHT SONG');
+for (const label of ['BPM', 'gpM', 'geM']) {
+  const printed = parseSongText(`TITLE: FIRST SONG\n${label}: 116\nSWING: PATCH: STEPS:\nSONG: 11211`);
+  assert.equal(printed.fields.bpm, 116, label);
+  assert.equal(printed.arrangement.join(''), '11211');
+}
 for (const [source, order, bpm] of cases) {
   const result = parseSongText(source);
   assert.equal(result.arrangement.join(''), order, source);

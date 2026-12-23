@@ -4576,3 +4576,129 @@ body { background-image: none; }
   background: #91db54; color: #10200c;
   box-shadow: 0 0 9px #91db5466;
 }
+
+/* Winter/Summer print studio. The paper itself stays monochrome and scanner-friendly. */
+.template-page.app { padding: 0 clamp(12px, 3vw, 36px) 48px; display: block; }
+:root:not([data-theme="dark"]) .template-page[data-knob-skin="silver"] { background: var(--ambient-base); }
+.template-page .template-top, .template-page .template-heading, .template-page .template-wrap { width: min(100%,1080px); }
+.template-page .template-top { border-bottom: 1px solid var(--line); }
+.template-page .template-top-right { gap: 6px; }
+.template-page .template-heading { margin-top: 30px; margin-bottom: 24px; }
+.template-page .template-heading h1 { font-weight: 700; font-size: clamp(32px, 4.8vw, 58px); letter-spacing: -.055em; }
+.template-page .template-heading h1 span { color: var(--accent); font-weight: 400; }
+.template-page .template-wrap { overflow: visible; }
+.template-controls { width: 100%; padding: 13px 15px; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; }
+.template-page[data-knob-skin="classic"] .template-controls { background: var(--paper-2); border-color: transparent; }
+.template-control-row,.template-controls-group,.template-print-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.template-control-row { justify-content: flex-start; gap: 15px 20px; }
+.template-control-bottom { margin-top: 11px; justify-content: space-between; }
+.template-tabs { display: inline-flex; flex-wrap: wrap; max-width: 100%; }
+.template-tabs button { white-space: nowrap; }
+.template-step-options button { min-width: 34px; padding-inline: 8px; }
+.template-step-input { width: 56px; padding: 5px 3px; height: 36px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper-2); font: 600 13px var(--font-mono); text-align: center; }
+.template-paper-spec { font: 10px var(--font-mono); color: var(--muted); letter-spacing: .07em; }
+.template-page .template-hint { max-width: none; margin: 14px 0 18px; }
+.sheet-preview { width: 100%; overflow-x: auto; padding: 3px 1px 18px; }
+.print-sheet { background: white; color: #141414; width: 210mm; min-height: 297mm; padding: 10mm; gap: 3mm; }
+.print-sheet[data-wide="true"] { width: 297mm; min-height: 210mm; }
+.print-sheet .sheet-topline { padding-bottom: 3mm; }
+.print-sheet .sheet-brand b { letter-spacing: .10em; font: 600 13px var(--font-mono); text-transform: uppercase; }
+.print-sheet .sheet-brand span { font-size: 8px; }
+.print-config { display: grid; gap: 2mm; padding: 1mm 0 2mm; }
+.print-field { display: flex; flex: 1 1 0; align-items: baseline; gap: 2mm; min-width: 0; font: 12px/1.2 var(--font-mono); color: #151515; }
+.print-field b { flex: 0 0 auto; font-size: 12px; font-weight: 600; }
+.print-field span { flex: 1 1 auto; min-height: 8mm; border-bottom: 1px solid #505050; font: 500 18px/1.1 var(--font-mono); white-space: nowrap; }
+.print-title-field { font-size: 16px; }
+.print-title-field b { font-size: 15px; }
+.print-title-field span { min-height: 10mm; font-size: 23px; }
+.print-config-row { display: flex; gap: 5mm; }
+.print-pattern-row { display: flex; align-items: center; gap: 7mm; width: 100%; margin-top: 1mm; }
+.print-pattern-row.with-order .print-song-order { align-self: flex-start; margin-top: 12mm; }
+.print-song-order { min-width: 40mm; font: 600 16px var(--font-mono); }
+.print-song-order b { font-size: 15px; }
+.print-song-order span { font-size: 22px; min-height: 10mm; }
+.print-pattern { flex: 0 0 auto; max-width: 100%; break-inside: avoid; }
+.print-pattern-number { font: 9px var(--font-mono); letter-spacing: .12em; margin: 0 0 1mm; color: #494949; }
+.print-pattern-number b { color: #111; font-size: 12px; }
+.print-grid-layout { display: grid; grid-template-columns: 19mm var(--cell-area); grid-template-rows: 5mm auto; gap: 0 2mm; width: max-content; }
+.print-grid-corner { align-self: center; font: 7px var(--font-mono); color: #666; }
+.print-col-numbers { display: grid; grid-template-columns: repeat(var(--cols), var(--cell-width)); align-items: center; text-align: center; font: 7px var(--font-mono); color: #666; }
+.print-sheet[data-wide="true"] .print-col-numbers { font-size: 6px; }
+.print-row-names { display: flex; flex-direction: column; }
+.print-row-names span { height: var(--cell-height); display: flex; align-items: center; font: 600 8px var(--font-mono); white-space: nowrap; color: #222; }
+.print-grid { display: grid; grid-template-columns: repeat(var(--cols), var(--cell-width)); grid-auto-rows: var(--cell-height); border: 1.4px solid #171717; width: max-content; box-sizing: content-box; }
+.print-cell { position: relative; }
+.print-cell.col-line { border-left: .55px solid #727272; }
+.print-cell.row-line { border-top: .55px solid #727272; }
+.print-cell.beat-line { border-left: 1.05px solid #242424; }
+.print-cell.filled::after { content: ""; position: absolute; inset: 14%; background: #171717; }
+.print-legend { margin-top: 1mm; font-size: 9px; }
+.print-footer { margin-top: auto; }
+@media (max-width: 560px) { .template-page .template-back span { display: none; } .template-page .template-back { padding-inline: 9px; } .template-page .template-top { gap: 5px; } .template-page .template-top-right { gap: 3px; } .template-page .template-controls { padding: 10px; } .template-control-row { gap: 10px; } .template-controls-group { gap: 5px; } .template-tabs button { padding-inline: 10px; } .template-step-options button { padding-inline: 7px; min-width: 29px; } .template-page .template-step-input { width: 48px; } .template-page .template-hint { font-size: 12px; } }
+@page wide-template { size: A4 landscape; margin: 0; }
+@media print {
+  .template-page.app, :root:not([data-theme="dark"]) .template-page[data-knob-skin="silver"] { padding: 0 !important; background: #fff !important; min-height: 0 !important; }
+  .template-page .template-wrap { width: auto; max-width: none; overflow: visible; padding: 0; }
+  .sheet-preview { overflow: visible !important; padding: 0; }
+  .print-sheet { width: 210mm; height: 295mm; min-height: 0; box-shadow: none; border: 0; border-radius: 0; margin: 0; }
+  .print-sheet[data-wide="true"] { page: wide-template; width: 297mm; height: 208mm; min-height: 0; }
+  .print-cell.filled::after { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Compact, consistently aligned print toolbar. */
+.template-controls {
+  display: grid; grid-template-columns: minmax(124px,1fr) minmax(210px,1.35fr) minmax(85px,.65fr) minmax(143px,1fr) minmax(130px,auto);
+  gap: 16px; align-items: end; padding: 16px 18px;
+}
+.template-controls[data-layout="live"] { grid-template-columns: minmax(124px,1fr) minmax(210px,1.35fr) minmax(143px,1fr) minmax(130px,auto); }
+.template-controls-group { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0; }
+.template-controls-group > .eyebrow { white-space: nowrap; }
+.template-step-fields { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.template-controls .template-tabs { padding: 2px; flex-wrap: nowrap; }
+.template-controls .template-tabs button { height: 32px; }
+.template-controls .template-step-input { height: 38px; width: 48px; }
+.template-controls .print-btn { height: 38px; white-space: nowrap; justify-content: center; }
+.template-print-control { justify-self: end; }
+@media (max-width: 900px) {
+  .template-controls, .template-controls[data-layout="live"] { grid-template-columns: minmax(0,1fr) minmax(210px,1.3fr) minmax(0,1fr); gap: 14px; }
+  .template-print-control { justify-self: start; }
+}
+@media (max-width: 620px) {
+  .template-controls, .template-controls[data-layout="live"] { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px 8px; padding: 12px; }
+  .template-layout-control { order: 1; }
+  .template-preview-control { order: 2; }
+  .template-steps-control { order: 3; grid-column: 1/-1; }
+  .template-patterns-control { order: 4; }
+  .template-print-control { order: 5; justify-self: end; }
+  .template-controls[data-layout="live"] .template-print-control { grid-column: 1/-1; }
+  .template-controls-group > .eyebrow { font-size: 9px; }
+  .template-controls .template-tabs button { padding-inline: 8px; font-size: 11px; }
+}
+
+/* Light Winter uses white paper-like panels, preserving the dark scanner artwork. */
+:root:not([data-theme="dark"]) .app[data-knob-skin="silver"] .card:not(.scan-card),
+:root:not([data-theme="dark"]) .template-page[data-knob-skin="silver"] .template-controls {
+  background: #fff;
+}
+
+/* Keep the handwritten tempo on a dedicated, large-reading line like the notebook reference. */
+.print-bpm-field { width: 65mm; max-width: 100%; }
+.print-bpm-field b { font-size: 17px; font-family: var(--font-sans); font-weight: 700; }
+.print-bpm-field span { font-size: 24px; min-height: 9mm; font-family: var(--font-sans); }
+.print-optional-row { margin-top: 1mm; }
+/* The Summer spectrum also floats directly on the light page. */
+.retro-equalizer { background: transparent; }
+:root:not([data-theme="dark"]) .retro-eq-head,
+:root:not([data-theme="dark"]) .retro-eq-scale { color: #466c35; }
+:root:not([data-theme="dark"]) .retro-eq-head > span:first-child { color: #35682b; }
+
+/* Crisp white header in light Winter; dark Winter and Summer are unchanged. */
+:root:not([data-theme="dark"]) .app[data-knob-skin="silver"] > .topbar { background: #fff; }
+
+/* Square, compact hardware-style pads: keep every group on the same grid,
+   including a final partial group. More steps fit without stretching. */
+.seq-inner { --seq-group-gap: 9px; }
+.step-groups { gap: var(--seq-group-gap); max-width: var(--grid-max-width); }
+.step { height: auto; aspect-ratio: 1; border-radius: 5px; }
+.row-main { height: 30px; }
+@media (max-width: 700px) { .seq-inner { --seq-group-gap: 6px; } .row-main { height: 32px; } }
