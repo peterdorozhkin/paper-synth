@@ -16,6 +16,7 @@ const rng = (state) => () => {
 const songNames = new Set();
 const names = new Set(), fingerprints = new Set(), arrangements = new Set();
 const lengths = new Set();
+const lengthCounts = { 8: 0, 16: 0, 32: 0 };
 let prev;
 for (let i = 0; i < 500; i++) {
   const { page, song } = createStarterGroove(prev, rng(i * 1237 + 7), 1000 + i);
@@ -33,6 +34,7 @@ for (let i = 0; i < 500; i++) {
   assert.ok(page.bpm >= 50 && page.bpm <= 180);
   assert.ok(page.swing >= 50 && page.swing <= 75);
   lengths.add(page.steps);
+  lengthCounts[page.steps]++;
   assert.equal(song.steps, page.steps);
   assert.ok(song.sections.every(s => s.steps === page.steps));
   assert.ok(countActive(page.pattern,page.steps) >= Math.min(8, page.steps * .75));
@@ -59,6 +61,10 @@ for (let i = 0; i < 500; i++) {
 }
 assert.equal(isUserDraft(createSeedPage()), false);
 assert.deepEqual(lengths, new Set([8,16,32]));
+assert.ok(lengthCounts[8] >= 35 && lengthCounts[8] <= 65, JSON.stringify(lengthCounts));
+assert.ok(lengthCounts[16] >= 275 && lengthCounts[16] <= 325, JSON.stringify(lengthCounts));
+assert.ok(lengthCounts[32] >= 130 && lengthCounts[32] <= 170, JSON.stringify(lengthCounts));
+console.log("Step length distribution:", lengthCounts);
 assert.ok(names.size > 200 && songNames.size > 200);
 assert.ok(fingerprints.size > 450);
 assert.ok(arrangements.size >= 4);
