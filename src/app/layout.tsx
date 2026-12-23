@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Caveat, JetBrains_Mono, Sora, Space_Grotesk } from "next/font/google";
 import { origin } from "@/lib/site";
 import "./globals.css";
 
@@ -9,6 +9,8 @@ const display = Space_Grotesk({
   weight: "variable",
   display: "swap",
 });
+
+const hero = Sora({ variable: "--font-hero", subsets: ["latin"], weight: "variable", display: "swap" });
 
 const jetbrains = JetBrains_Mono({
   variable: "--font-jetbrains",
@@ -44,7 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       data-theme="light"
       suppressHydrationWarning
-      className={`${display.variable} ${jetbrains.variable} ${caveat.variable} h-full antialiased`}
+      className={`${display.variable} ${hero.variable} ${jetbrains.variable} ${caveat.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
