@@ -91,7 +91,7 @@ export function parseConfigText(engineText: string, allowFallback = true): OcrPa
 
   const fields: Partial<ScanConfig> = {};
 
-  const bpmRaw = matchField(upper, /\b(?:[B8]\s*P\s*[MN]|ВРИ|ТЕМП|TEMPO)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT](?:\s*[0-9OQDIL|!ZSGBT]){1,2})(?!\s*[0-9])(?![A-ZА-Я])/);
+  const bpmRaw = matchField(upper, /\b(?:(?:[B8]\s*P\s*[MN]|G\s*[PE]\s*M(?=\s*[:.=]))|ВРИ|ТЕМП|TEMPO)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT](?:\s*[0-9OQDIL|!ZSGBT]){1,2})(?!\s*[0-9])(?![A-ZА-Я])/);
   const swingRaw = matchField(haystack, /(?:SWING|SWNG|SWINC|СВИНГ|5WING)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT]{1,3})/);
   const stepsRaw = matchField(upper, /\b(?:STEPS|STEP|STPS|STFPS|5TEPS|ШАГИ)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT](?:\s*[0-9OQDIL|!ZSGBT])?)(?!\s*[0-9])(?![A-ZА-Я])/);
   const patchRaw = matchField(haystack, /(?:PATCH|PACH|PATCN|ПАТЧ)\s*[.:\-=]*\s*([ABC])/);
@@ -365,7 +365,7 @@ export interface SongOcrResult extends SongParse {
 export function parseSongText(engineText: string): SongParse {
   // Keep the labels and their values together even if OCR inserts a line break.
   const order = /\b[S5]\s*[O0]\s*[NMW]\s*[G6E]\s*[:.=\-]?\s*((?:[0-9Il|!Z]+)(?:[ \t,.-]+[0-9Il|!Z]+)*)(?![a-z0-9])/gi;
-  const titles = /\b(?:T[I1]TLE|NAME|TRACK)\s*[:.=\-]?\s*([^\r\n]*?)(?=\s+\b(?:[B8]\s*P\s*[MN]|TEMPO|SWING|STEPS|PATCH|[S5]\s*[O0]\s*[NMW]\s*[G6E](?=[ \t]*[:.=\-]?[ \t]*[0-9Il|!Z]))\s*[:.=\-]?|\r?\n|$)/gi;
+  const titles = /\b(?:T[I1]TLE|NAME|TRACK)\s*[:.=\-]?\s*([^\r\n]*?)(?=\s+\b(?:(?:[B8]\s*P\s*[MN]|G\s*[PE]\s*M(?=\s*[:.=]))|TEMPO|SWING|STEPS|PATCH|[S5]\s*[O0]\s*[NMW]\s*[G6E](?=[ \t]*[:.=\-]?[ \t]*[0-9Il|!Z]))\s*[:.=\-]?|\r?\n|$)/gi;
   const title = Array.from(engineText.matchAll(titles), m => m[1].trim().replace(/[^a-zа-яё0-9]+$/i, "").slice(0, 34)).find(Boolean) || null;
   const arrangements = Array.from(engineText.matchAll(order), m => m[1]
     .replace(/[Il|!]/gi, "1").replace(/Z/gi, "2")
@@ -419,7 +419,7 @@ export async function recognizeSongFromPage(
     arrangement: [], confidence: 0, engineText: "",
   };
   const quality: Partial<Record<keyof ScanConfig | "title" | "arrangement", number>> = {};
-  const runAttempt = async (input: HTMLCanvasElement, psm: string, regionBonus = 0) => {
+  const runAttempt = async (input: HTMLCanvasElement, psm: string, regionBonus = 0, bpmOnly = false) => {
     try {
       await worker.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: "1" });
       const { data } = await worker.recognize(input);
@@ -428,19 +428,20 @@ export async function recognizeSongFromPage(
       const confidence = Number(data.confidence ?? 0);
       const score = confidence + regionBonus;
       for (const key of ["bpm", "swing", "steps", "kit"] as const) {
+        if (bpmOnly && key !== "bpm") continue;
         const value = parsed.fields[key];
         if (value !== undefined && score > (quality[key] ?? -1)) {
           Object.assign(best.fields, { [key]: value });
           quality[key] = score;
         }
       }
-      if (parsed.title && score > (quality.title ?? -1)) {
+      if (!bpmOnly && parsed.title && score > (quality.title ?? -1)) {
         // Tesseract can read the capital pair NG as “we” on graph paper.
         // Only repair a mixed-case suffix after an all-caps word.
         best.title = parsed.title.replace(/(\b[A-Z]{2,} +)Sowe$/, "$1SONG");
         quality.title = score;
       }
-      if (parsed.arrangement.length) {
+      if (!bpmOnly && parsed.arrangement.length) {
         // A longer, credible read can recover repeated bars omitted by an earlier pass.
         const valid = parsed.arrangement.every(d => Number(d) >= 1 && (!grids.length || Number(d) <= grids.length));
         const orderScore = score + Math.min(parsed.arrangement.length, 32) * 2 + (valid ? 20 : 0);
@@ -476,6 +477,18 @@ export async function recognizeSongFromPage(
       await runAttempt(strip, "6", 18);
       if (configOnly && countParsedFields(best.fields) === 4) return best;
       if (!configOnly && best.title && complete() && countParsedFields(best.fields) === 4) break;
+    }
+    if (top > 50 && best.fields.bpm === undefined) {
+      // A printed or handwritten BPM often sits alone below TITLE at the left.
+      // Isolating it from the optional config fields improves recognition of
+      // the label without guessing an unlabelled number or replacing SONG/title.
+      const headerWidth = Math.min(canvas.width, Math.max(left + 50, Math.round(canvas.width * .55)));
+      const scale = Math.min(1.8, 1600 / Math.max(headerWidth, top));
+      await runAttempt(crop(canvas, 0, 0, headerWidth, top, scale), "6", 24, true);
+      if (best.fields.bpm === undefined) {
+        const y = Math.floor(top * .23);
+        await runAttempt(crop(canvas, 0, y, headerWidth, top - y, scale), "11", 24, true);
+      }
     }
     if (!complete() || (!configOnly && !best.title)) {
       for (const strip of strips) {

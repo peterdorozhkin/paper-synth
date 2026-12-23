@@ -123,11 +123,14 @@ export const Sequencer = memo(function Sequencer({
   }, [isPlaying, engineRef]);
 
   const innerStyle = {
-    "--group-widths": Array.from({ length: groups }, (_, index) =>
-      `minmax(0, ${Math.min(4, steps - index * 4)}fr)`).join(" "),
+    "--group-widths": Array.from({ length: groups }, (_, index) => {
+      const count = Math.min(4, steps - index * 4);
+      return `minmax(0, calc((100% - ${groups - 1} * var(--seq-group-gap) - ${(steps - groups) * 4}px) * ${count / steps} + ${(count - 1) * 4}px))`;
+    }).join(" "),
     "--last-count": steps % 4 || 4,
-    "--mobile-width": `${84 + steps * 25 + (groups - 1) * 6}px`,
-    "--desktop-width": compact ? `${128 + steps * 25 + (groups - 1) * 9 + 40}px` : undefined,
+    "--grid-max-width": `calc(${steps * 30 + (steps - groups) * 4}px + ${groups - 1} * var(--seq-group-gap))`,
+    "--mobile-width": `${84 + steps * 24 + (groups - 1) * 6}px`,
+    "--desktop-width": `${180 + steps * 22 + (groups - 1) * 9}px`,
   } as CSSProperties;
 
   return (
