@@ -516,9 +516,21 @@ export async function recognizeSongFromPage(
     // Use full-resolution text outside the detected grids before trying the noisy page.
     // Limit each OCR image to ~1600 pixels on its longest edge.
     const strips = regions.map(([x, y, w, h]) => crop(canvas, x, y, w, h, Math.min(1.5, 1600 / Math.max(w, h))));
-    for (const strip of strips) {
-      await runAttempt(strip, "6", 18);
+    for (let index = 0; index < strips.length; index++) {
+      await runAttempt(strips[index], "6", 18);
       if (!hasTime(budget) || (complete() && (configOnly || best.title))) return best;
+      if (index === 0 && top > 50 && best.fields.bpm === undefined) {
+        // Read the large tempo line near the left header before spending time
+        // scanning blank margins. Keep the label, not just the digits.
+        const x = 0, y = Math.floor(top * .30);
+        const w = Math.min(canvas.width, Math.max(left + 45, Math.round(canvas.width * .42)));
+        const h = Math.max(20, Math.floor(top * .55));
+        await runAttempt(crop(canvas, x, y, w, h, Math.min(2.4, 1600 / Math.max(w, h))), "6", 32, true);
+      }
+      if (!hasTime(budget) || (complete() && (configOnly || best.title))) return best;
+      // A song with the title and order already found does not need OCR of
+      // empty bottom/left margins just because an optional tempo was unclear.
+      if (!configOnly && best.title && best.arrangement.length) break;
     }
     if (hasTime(budget) && top > 50 && best.fields.bpm === undefined) {
       // A printed or handwritten BPM often sits alone below TITLE at the left.
@@ -532,7 +544,7 @@ export async function recognizeSongFromPage(
         await runAttempt(crop(canvas, 0, y, headerWidth, top - y, scale), "11", 24, true);
       }
     }
-    if (!hasTime(budget)) return best;
+    if (!hasTime(budget) || (!configOnly && best.title && best.arrangement.length)) return best;
     if (!complete() || (!configOnly && !best.title)) {
       for (const strip of strips) {
         await runAttempt(enhanceStrip(strip), "11", 12);
