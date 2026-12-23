@@ -1,4 +1,3 @@
-import { Studio } from "@/components/Studio";
 import { origin, pageMetadata } from "@/lib/site";
 
 const description = "Generate drum beats online for free, edit the pattern or scan a hand-drawn rhythm. Export a loop or full song as editable MIDI or stereo WAV.";
@@ -21,7 +20,6 @@ export default function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(app).replace(/</g, "\\u003c") }} />
-      <Studio />
     </>
   );
 }
