@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Caveat, JetBrains_Mono, Sora, Space_Grotesk } from "next/font/google";
+import { Barlow_Semi_Condensed, Caveat, JetBrains_Mono, Space_Grotesk } from "next/font/google";
 import { origin } from "@/lib/site";
 import "./globals.css";
 
@@ -10,7 +10,7 @@ const display = Space_Grotesk({
   display: "swap",
 });
 
-const hero = Sora({ variable: "--font-hero", subsets: ["latin"], weight: "variable", display: "swap" });
+const hero = Barlow_Semi_Condensed({ variable: "--font-hero", subsets: ["latin"], weight: ["400", "700"], display: "swap" });
 
 const jetbrains = JetBrains_Mono({
   variable: "--font-jetbrains",
