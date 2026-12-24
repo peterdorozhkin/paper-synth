@@ -8,7 +8,8 @@ export type TrackId =
   | "tom"
   | "dust";
 
-export type KitId = "dust" | "glass" | "rain";
+export type BaseKitId = "dust" | "glass" | "rain";
+export type KitId = BaseKitId | "tunnel" | "chrome" | "hush";
 
 export type PageSource = "seed" | "scan" | "manual";
 
@@ -22,7 +23,7 @@ export interface TrackDef {
 
 export interface KitDef {
   id: KitId;
-  letter: "A" | "B" | "C";
+  letter: "A" | "B" | "C" | "D" | "E" | "F";
   name: string;
   desc: string;
   bpm: number;
@@ -55,6 +56,8 @@ export interface Page {
   steps: number;
   kit: KitId;
   pattern: Pattern;
+  /** Optional four rows of sampler triggers (audio buffers stay session-local). */
+  sampleSteps?: boolean[][];
   trackSettings: TrackSettingsMap;
   drive: number;
   space: number;
@@ -76,7 +79,18 @@ export type StudioMode = "live" | "song";
 export interface SongSection {
   letter: string;
   pattern: Pattern;
+  sampleSteps?: boolean[][];
   steps: number;
+  /** Legacy patterns are shared when no lane restriction is stored. */
+  lanes?: ClipLane[];
+}
+
+/** Each arrangement slot has independent references to existing pattern lanes. */
+export type ClipLane = "drums" | "sampler";
+
+export interface SongClip {
+  drums: string | null;
+  sampler: string | null;
 }
 
 /**
@@ -92,7 +106,10 @@ export interface Song {
   steps: number;
   kit: KitId;
   sections: SongSection[];
+  /** Legacy chain retained for older saved songs and readers. */
   arrangement: string[];
+  /** When present, each slot independently selects drums and sampler. */
+  clips?: SongClip[];
   source: PageSource;
   createdAt: number;
   updatedAt: number;
@@ -107,6 +124,9 @@ export interface ScanSong {
 }
 
 export const SONG_LETTERS = "123456789".split("");
+// Manual arrangements are not limited by the scanner's single-digit notation.
+export const MAX_PATTERN_SOURCES = 128;
+export const PATTERN_IDS = Array.from({length:MAX_PATTERN_SOURCES},(_,i)=>String(i+1));
 
 export function letterForIndex(index: number): string {
   return SONG_LETTERS[index] ?? SONG_LETTERS[SONG_LETTERS.length - 1];
@@ -166,16 +186,28 @@ export const KITS: Record<KitId, KitDef> = {
     drive: 0.12,
     space: 0.72,
   },
+  tunnel: {
+    id: "tunnel", letter: "D", name: "TUNNEL",
+    desc: "Low-end pressure, tight transients, dry room",
+    bpm: 112, swing: 56, drive: 0.30, space: 0.25,
+  },
+  chrome: {
+    id: "chrome", letter: "E", name: "CHROME",
+    desc: "Bright drum surfaces, clipped metallic percussion",
+    bpm: 130, swing: 52, drive: 0.22, space: 0.36,
+  },
+  hush: {
+    id: "hush", letter: "F", name: "HUSH",
+    desc: "Muted transients, wide air and soft tails",
+    bpm: 96, swing: 58, drive: 0.08, space: 0.68,
+  },
 };
 
-export const KIT_LIST: KitDef[] = [KITS.dust, KITS.glass, KITS.rain];
+export const KIT_LIST: KitDef[] = Object.values(KITS);
 
 export function kitFromLetter(letter: string): KitId | null {
   const normalized = letter.trim().toUpperCase();
-  if (normalized === "A") return "dust";
-  if (normalized === "B") return "glass";
-  if (normalized === "C") return "rain";
-  return null;
+  return KIT_LIST.find(kit => kit.letter === normalized)?.id ?? null;
 }
 
 export function clamp(value: number, min: number, max: number): number {

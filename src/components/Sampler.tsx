@@ -5,7 +5,7 @@ import { AudioLines, Disc3, FileAudio, Link2, Loader2, Shuffle, Volume2, X } fro
 import type { DrumEngine } from "@/lib/audio";
 import {
   createDemoSample, cropSample, PAD_NAMES, parseSampleTime, sampleBounds, samplePeaks,
-  SAMPLE_STEPS, type SamplerData, type SampleVoice,
+  SAMPLE_STEPS, defaultSamplePattern, randomizeSamplePattern, type SamplePattern, type SamplerData, type SampleVoice,
 } from "@/lib/sampler";
 import "./sampler.css";
 import {useLanePlayhead} from "./useLanePlayhead";
@@ -31,11 +31,13 @@ interface Props {
   onData: (data: SamplerData) => void;
   playing: boolean;
   visible: boolean;
-
+  steps: SamplePattern;
+  selectedSection: string;
+  sectionLength: number;
+  onStepsChange: (updater: (previous: SamplePattern) => SamplePattern) => void;
 }
-const defaultHits = [[0, 10], [4, 13], [7, 15], [2, 12]];
 const makePads = (): Pad[] => PAD_NAMES.map((label, index) => ({
-  label, buffer: null, steps: Array.from({ length: SAMPLE_STEPS }, (_, step) => defaultHits[index].includes(step)),
+  label, buffer: null, steps: defaultSamplePattern()[index],
   gain: [0.48, 0.38, 0.32, 0.38][index], rate: 1, muted: false, url: "", start: "", end: "", source: "demo",
 }));
 
@@ -43,7 +45,7 @@ function formatTime(seconds: number) {
   return seconds.toFixed(2);
 }
 
-export function Sampler({ engineRef, getEngine, onData, playing, visible, controlsRef }: Props) {
+export function Sampler({ engineRef, getEngine, onData, playing, visible, controlsRef, steps, selectedSection, sectionLength, onStepsChange }: Props) {
   const [pads, setPads] = useState<Pad[]>(makePads);
   const [enabled, setEnabled] = useState(false);
   const [drumsEnabled, setDrumsEnabled] = useState(true);
@@ -64,14 +66,14 @@ export function Sampler({ engineRef, getEngine, onData, playing, visible, contro
   const loadingRef = useRef(false);
   useImperativeHandle(controlsRef, () => ({
     toggleStep(index, step) {
-      setPads(previous => previous.map((voice, i) => i === index ? {...voice, steps: voice.steps.map((v, j) => j === step ? !v : v)} : voice));
+      onStepsChange(previous => previous.map((row, i) => i === index ? row.map((v, j) => j === step ? !v : v) : row));
       activate();
     },
     toggleMute(index) { setPads(previous => previous.map((voice, i) => i === index ? {...voice, muted: !voice.muted} : voice)); },
     enable() { activate(); },
     toggleLane(lane) { if (lane === "drums") setDrumsEnabled(v => !v); else { activated.current = true; setEnabled(v => !v); } },
     setLaneLevel(lane, value) { if (lane === "drums") setDrumGain(value); else setSampleGain(value); },
-  }), []);
+  }), [onStepsChange]);
 
   useEffect(() => {
     mounted.current = true;
@@ -79,9 +81,10 @@ export function Sampler({ engineRef, getEngine, onData, playing, visible, contro
     setPads(previous => previous.map((pad, index) => ({ ...pad, buffer: createDemoSample(index) })));
     return () => { mounted.current = false; };
   }, []);
+  const voices = useMemo(() => pads.map((pad,index) => ({...pad, steps: steps[index]})), [pads,steps]);
   useEffect(() => {
-    onData({ enabled, drumsEnabled, drumGain, sampleGain, voices: pads });
-  }, [enabled, drumsEnabled, drumGain, sampleGain, pads, onData]);
+    onData({ enabled, drumsEnabled, drumGain, sampleGain, voices });
+  }, [enabled, drumsEnabled, drumGain, sampleGain, voices, onData]);
 
   useLanePlayhead(gridRef, playheadRef, engineRef, playing && visible, "samples", SAMPLE_STEPS, ".sampler-sequence-row:not(.sampler-ruler)", ".sampler-step");
 
@@ -150,8 +153,7 @@ export function Sampler({ engineRef, getEngine, onData, playing, visible, contro
     setError(null);
   }
   function randomPattern() {
-    setPads(current => current.map((voice, index) => ({ ...voice, steps: Array.from({length: SAMPLE_STEPS}, (_, step) =>
-      step === (index * 3) % 16 || Math.random() < (index === 0 ? 0.11 : 0.075)) })));
+    onStepsChange(randomizeSamplePattern);
     activate();
   }
 
@@ -215,14 +217,15 @@ export function Sampler({ engineRef, getEngine, onData, playing, visible, contro
       <button type="button" onClick={randomPattern}><Shuffle size={14}/> Random pattern</button>
     </div>
 
+    <p className="eyebrow" style={{margin: "12px 0 0"}}>PATTERN {selectedSection} · SAMPLER</p>
     <div className="sampler-sequence" ref={gridRef} aria-label="Sample sequencer">
       <div className="seq-playhead lane-playhead" ref={playheadRef} aria-hidden="true"/>
       <div className="sampler-sequence-row sampler-ruler"><span>VOICE</span>{Array.from({length:16},(_,i)=><span key={i}>{String(i+1).padStart(2,"0")}</span>)}</div>
-      {pads.map((voice, index) => <div className="sampler-sequence-row" key={index}>
+      {voices.map((voice, index) => <div className="sampler-sequence-row" key={index}>
         <div className="sampler-row-name"><button type="button" onClick={()=>setSelected(index)}>{`0${index+1}`}</button><button type="button" aria-label={`Mute sample ${index+1}`} aria-pressed={voice.muted} className={voice.muted ? "muted" : ""} onClick={()=>patch(index,{muted:!voice.muted})}>M</button></div>
-        {voice.steps.map((on, step) => <button key={step} type="button" aria-label={`Sample ${index+1}, step ${step+1}`} aria-pressed={on} data-sample-step={step} className={`sampler-step${on?" is-on":""}${step%4===0?" beat":""}`} onClick={()=>{patch(index,{steps:voice.steps.map((v,i)=>i===step?!v:v)});activate();}}/>)}
+        {voice.steps.map((on, step) => <button key={step} type="button" aria-label={`Sample ${index+1}, step ${step+1}`} aria-pressed={on} data-sample-step={step} title={step>=sectionLength?"Outside this pattern’s playback length":undefined} className={`sampler-step${on?" is-on":""}${step%4===0?" beat":""}`} onClick={()=>{onStepsChange(previous => previous.map((row,i)=>i===index?row.map((v,j)=>j===step?!v:v):row));activate();}}/>)}
       </div>)}
     </div>
-    <p className="sampler-note">16-step sample loop · shared BPM &amp; swing · samples are session-only. WAV/MIDI export currently includes drums only. Use audio you have rights to; short clips are not automatically copyright-free.</p>
+    <p className="sampler-note">16-step sample pattern · {sectionLength < SAMPLE_STEPS ? `only the first ${sectionLength} steps play in this part` : sectionLength > SAMPLE_STEPS ? "repeats within this part" : "follows the shared song"} · audio samples are session-only. WAV export includes both enabled instruments; MIDI exports drums. Use audio you have rights to; short clips are not automatically copyright-free.</p>
   </section>;
 }

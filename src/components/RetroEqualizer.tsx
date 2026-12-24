@@ -89,12 +89,14 @@ export function RetroEqualizer({ engineRef, active }: { engineRef: RefObject<Dru
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const mobile = window.matchMedia("(max-width: 960px)");
     const bins = new Uint8Array(256);
     const levels = new Float32Array(24);
     const history = Array.from({ length: 12 }, () => new Float32Array(24));
     let frame = 0, last = 0, lastTrail = 0, visible = false, dpr = 1, bands = 24;
 
     const draw = (now: number) => {
+      if (mobile.matches) return;
       if (active && last && now - last < 30) { frame = requestAnimationFrame(draw); return; }
       const dt = last ? Math.min(.09, (now - last) / 1000) : .033;
       last = now;
@@ -123,7 +125,7 @@ export function RetroEqualizer({ engineRef, active }: { engineRef: RefObject<Dru
     const refresh = () => {
       cancelAnimationFrame(frame);
       last = 0;
-      if (!visible || !canvas.clientWidth || !canvas.clientHeight) return;
+      if (mobile.matches || !visible || !canvas.clientWidth || !canvas.clientHeight) return;
       dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(canvas.clientWidth * dpr);
       canvas.height = Math.round(canvas.clientHeight * dpr);
@@ -136,7 +138,8 @@ export function RetroEqualizer({ engineRef, active }: { engineRef: RefObject<Dru
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     intersection.observe(canvas); resize.observe(canvas);
     motion.addEventListener("change", refresh);
-    return () => { cancelAnimationFrame(frame); intersection.disconnect(); resize.disconnect(); theme.disconnect(); motion.removeEventListener("change", refresh); };
+    mobile.addEventListener("change", refresh);
+    return () => { cancelAnimationFrame(frame); intersection.disconnect(); resize.disconnect(); theme.disconnect(); motion.removeEventListener("change", refresh); mobile.removeEventListener("change", refresh); };
   }, [active, engineRef]);
 
   return (

@@ -1,9 +1,10 @@
 "use client";
 
+import { ChevronDown, Eraser } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
 import type { DrumEngine } from "@/lib/audio";
 import {
-  KITS,
+  KITS, KIT_LIST, MAX_STEPS, normalizeSteps, type KitId,
   TRACKS,
   pad2,
   type MuteMap,
@@ -21,6 +22,9 @@ interface SequencerProps {
   onSelectTrack: (track: TrackId) => void;
   onToggleMute: (track: TrackId) => void;
   onTitleChange: (title: string) => void;
+  onClear: () => void;
+  onStepsChange: (steps: number) => void;
+  onKitChange: (kit: KitId) => void;
   /** Letter of the pattern being edited when the studio is in song mode. */
   patternLetter?: string | null;
 }
@@ -35,6 +39,9 @@ export const Sequencer = memo(function Sequencer({
   onSelectTrack,
   onToggleMute,
   onTitleChange,
+  onClear,
+  onStepsChange,
+  onKitChange,
   patternLetter = null,
 }: SequencerProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -141,7 +148,7 @@ export const Sequencer = memo(function Sequencer({
           <span className="eyebrow">
             {patternLetter ? (
               <>
-                SONG MODE <span className="eyebrow-sep">/</span> PATTERN {patternLetter}
+                SONG <span className="eyebrow-sep">/</span> PATTERN {patternLetter}
               </>
             ) : (
               <>
@@ -165,12 +172,12 @@ export const Sequencer = memo(function Sequencer({
         </div>
 
         <div className="seq-meta">
+          <button type="button" className="seq-clear project-action" onClick={onClear} disabled={activeCount===0}><Eraser size={13}/> Clear pattern</button>
           <span className="meta-chip">
             {activeCount} {activeCount === 1 ? "hit" : "hits"}
           </span>
-          <span className="meta-chip">
-            {kit.letter} · {kit.name}
-          </span>
+          <label className="seq-inline-steps"><input key={steps} type="number" inputMode="numeric" min={4} max={MAX_STEPS} defaultValue={steps} aria-label="Steps" onFocus={event=>event.currentTarget.select()} onBlur={event=>{const n=event.currentTarget.valueAsNumber; const next=Number.isFinite(n)?normalizeSteps(n):steps; event.currentTarget.value=String(next); if(next!==steps) onStepsChange(next);}} onKeyDown={event=>{if(event.key==="Enter")event.currentTarget.blur();}}/><span>steps</span></label>
+          <label className="seq-inline-patch"><span>PATCH</span><select aria-label="Sound patch" title={kit.desc} value={page.kit} onChange={event=>onKitChange(event.target.value as KitId)}>{KIT_LIST.map(item=><option key={item.id} value={item.id}>{item.letter} · {item.name}</option>)}</select><ChevronDown size={12} aria-hidden="true"/></label>
           <span className={`seq-status ${isPlaying ? "is-playing" : ""}`}>
             <span className="status-dot" aria-hidden="true" />
             <span ref={stepLabelRef}>{isPlaying ? `STEP 01 / ${pad2(steps)}` : "READY"}</span>

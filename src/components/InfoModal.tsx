@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { ArrowUpRight, Download, Printer, X } from "lucide-react";
 import { Logo } from "./Logo";
+import { KIT_LIST } from "@/lib/types";
 
 interface InfoModalProps {
   onClose: () => void;
@@ -90,28 +91,27 @@ export function InfoModal({ onClose }: InfoModalProps) {
             <div>
               <h3>Listen and tweak</h3>
               <p>
-                Press <kbd>space</kbd> or PLAY. Switch between LIVE and SONG, click a cell to
+                Press <kbd>space</kbd> or PLAY. Add and arrange patterns in Mix, click a cell to
                 toggle a step, click a voice name to preview it. In the Sound panel, drag the
                 analogue knobs to shape level, tune, decay, pan, drive and space; double-click
-                any knob to reset it.
+                any knob to reset it. Use New song and New pattern in Mix to start without paper, and
+                drag clips independently along the two tracks. Empty slots are silent.
               </p>
+            </div>
+          </li>
+          <li>
+            <span className="info-num">04</span>
+            <div>
+              <h3>Play with gestures</h3>
+              <p>Open Gesture mode and allow the camera. The grid and knobs appear over your mirrored
+                camera feed. Point at a step, bend your index finger to toggle it, then straighten to tap again. Pinch and move over a knob
+                to adjust it. Camera frames stay on your device.</p>
             </div>
           </li>
         </ol>
 
         <div className="info-patches">
-          <div>
-            <b>A · DUST</b>
-            <span>warm sub, tape grain, 2-step</span>
-          </div>
-          <div>
-            <b>B · GLASS</b>
-            <span>prickly metal, air, broken rhythm</span>
-          </div>
-          <div>
-            <b>C · RAIN</b>
-            <span>soft attack, long dark tail</span>
-          </div>
+          {KIT_LIST.map(kit => <div key={kit.id}><b>{kit.letter} · {kit.name}</b><span>{kit.desc}</span></div>)}
         </div>
 
         <div className="info-actions">

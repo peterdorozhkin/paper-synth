@@ -11,6 +11,7 @@ export function Signal({ engineRef, active, recording }: { engineRef: RefObject<
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const mobile = window.matchMedia("(max-width: 960px)");
     let frame = 0;
     let visible = false;
     const bins = new Uint8Array(256);
@@ -25,7 +26,7 @@ export function Signal({ engineRef, active, recording }: { engineRef: RefObject<
     let scale = 1;
 
     function draw(now: number) {
-      if (!canvas || !ctx) return;
+      if (!canvas || !ctx || mobile.matches) return;
       // Keep beat transients crisp, but redraw the quiet spectrum less often.
       if (active && last && now - last < 30) {
         frame = requestAnimationFrame(draw);
@@ -154,7 +155,7 @@ export function Signal({ engineRef, active, recording }: { engineRef: RefObject<
       if (!canvas) return;
       cancelAnimationFrame(frame);
       last = 0;
-      if (!visible || !canvas.clientWidth) return;
+      if (mobile.matches || !visible || !canvas.clientWidth) return;
       scale = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(canvas.clientWidth * scale);
       canvas.height = Math.round(canvas.clientHeight * scale);
@@ -173,12 +174,14 @@ export function Signal({ engineRef, active, recording }: { engineRef: RefObject<
     resize.observe(canvas);
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     motion.addEventListener("change", refresh);
+    mobile.addEventListener("change", refresh);
     return () => {
       cancelAnimationFrame(frame);
       viewport.disconnect();
       resize.disconnect();
       theme.disconnect();
       motion.removeEventListener("change", refresh);
+      mobile.removeEventListener("change", refresh);
     };
   }, [engineRef, active, recording]);
 

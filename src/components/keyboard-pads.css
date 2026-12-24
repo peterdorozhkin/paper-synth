@@ -1,0 +1,214 @@
+/* Tactile performance surface: equally sized pads, with a recessed chassis and
+   an illuminated pilot. Colors follow the instrument skin and light/dark mode. */
+.app .keyboard-card {
+  min-width:0;
+  padding:15px 13px 15px;
+  --pad-face:#ffffff;
+  --pad-ink:#1b251a;
+  --pad-light:#84ce50;
+}
+.keyboard-card .keyboard-head {
+  display:flex;
+  gap:9px 10px;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:13px;
+}
+.keyboard-card .keyboard-caption {
+  flex:1 1 124px;
+  min-width:0;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:5px;
+}
+.keyboard-card .keyboard-help { font-size:10px; line-height:1.35; letter-spacing:0; }
+.keyboard-card .keyboard-actions {
+  gap:5px;
+  margin:0;
+  align-items:center;
+  justify-content:flex-end;
+  flex:0 0 auto;
+}
+.keyboard-card .keyboard-actions > button {
+  min-height:36px;
+  height:auto;
+  padding:0 9px;
+  border-radius:9px;
+  background:var(--paper-3);
+  border-color:var(--line);
+}
+.keyboard-card .keyboard-record { min-width:64px; justify-content:center; }
+.keyboard-card .keyboard-record kbd {
+  border:1px solid var(--line);
+  border-radius:4px;
+  padding:0 3px;
+  font-size:9px;
+  color:var(--muted);
+}
+.keyboard-card .keyboard-record.is-recording { border-color:#e2464a; color:#e2464a; }
+.keyboard-card .keyboard-record.is-recording kbd { color:inherit; }
+.keyboard-card .keyboard-pads {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;
+  padding:1px 0 3px;
+}
+.keyboard-card .keyboard-pad {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  place-items:center;
+  aspect-ratio:1;
+  min-height:48px;
+  min-width:0;
+  width:100%;
+  padding:12px 3px 4px;
+  border:0;
+  border-radius:11px;
+  background:radial-gradient(ellipse at 34% 16%,#fff 0%,var(--pad-face) 55%,#f3f6f1 100%);
+  color:var(--pad-ink);
+  box-shadow:inset 0 1px 2px #ffffff,inset 0 -3px 4px #a0b29d26,0 2px 0 #cad1c6,0 5px 8px #2b382416;
+  text-align:center;
+  cursor:pointer;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+  transition:background-color .12s,border-color .1s,box-shadow .12s,transform .12s,color .1s;
+}
+:root[data-theme="dark"] .app .keyboard-card .keyboard-pad {
+  background:radial-gradient(ellipse at 34% 16%,#fff 0%,var(--pad-face) 55%,#f3f6f1 100%);
+  box-shadow:inset 0 1px 2px #ffffff,inset 0 -3px 4px #a0b29d26,0 2px 0 #b8c2b4,0 5px 9px #0005,0 0 10px #f4fff218;
+}
+.keyboard-card .keyboard-pad-name {
+  display:block;
+  padding:0;
+  min-width:0;
+  font:700 clamp(10px,2.4vw,12px)/1.15 var(--font-mono,monospace);
+  letter-spacing:.025em;
+  max-width:100%;
+  white-space:nowrap;
+}
+.keyboard-card .keyboard-pad > kbd {
+  position:absolute;
+  top:7px;
+  left:7px;
+  display:grid;
+  place-items:center;
+  min-width:16px;
+  height:16px;
+  border:0;
+  border-radius:4px;
+  background:#2434220c;
+  font:600 10px var(--font-mono,monospace);
+  color:#515e4e;
+}
+.keyboard-card .keyboard-pad-led {
+  position:absolute;
+  top:9px;
+  right:9px;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:#b9c9b2;
+  box-shadow:inset 0 1px 2px #3a523b26,0 0 4px #84ce5026;
+  pointer-events:none;
+}
+.keyboard-card .keyboard-pad.is-hit,
+:root[data-theme="dark"] .app .keyboard-card .keyboard-pad.is-hit {
+  color:var(--pad-ink);
+  background:radial-gradient(ellipse at 34% 16%,#b5ef85 0%,#95dc60 47%,#79c344 100%);
+  border:0;
+  box-shadow:inset 0 1px 5px #345d2a35,inset 0 -1px 0 #d9ffbd55,0 0 15px #84ce5077,0 0 6px #9bdd5a55;
+  transform:translateY(2px) scale(.98);
+  transition:none;
+}
+.keyboard-card .keyboard-pad.is-hit > kbd {
+  color:var(--pad-ink);
+  border:0;
+  background:#2b4d2214;
+}
+.keyboard-card .keyboard-pad.is-hit .keyboard-pad-led {
+  background:#91dc57;
+  box-shadow:0 0 4px #76c2479c,0 0 0 1px #315d2a75;
+}
+.keyboard-card .keyboard-pad:focus-visible { outline:2px solid var(--outline); outline-offset:3px; }
+.keyboard-card .keyboard-pad:disabled { opacity:.62; cursor:default; }
+@media (hover:hover) and (pointer:fine) {
+  .keyboard-card .keyboard-pad:not(:disabled):not(.is-hit):hover { filter:brightness(1.015); }
+}
+@media (max-width:720px) {
+  .app .keyboard-card { padding:13px 12px 15px; }
+  .keyboard-card .keyboard-pad > kbd,
+  .keyboard-card .keyboard-record kbd { display:none; }
+  .keyboard-card .keyboard-pad {
+    aspect-ratio:1.08;
+    padding:13px 2px 5px;
+    border-radius:12px;
+  }
+  .keyboard-card .keyboard-pad-name { font-size:clamp(10px,3vw,12px); }
+  .keyboard-card .keyboard-actions > button { min-height:40px; }
+}
+@media (max-width:300px) {
+  .keyboard-card .keyboard-pads { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .keyboard-card .keyboard-pad { transition:none; }
+  .keyboard-card .keyboard-pad.is-hit { transform:none; }
+}
+
+/* Luminous white resin, diffuse strike-light and a green pilot.
+   Only opacity/transform animate, and only on impact (never in idle state). */
+.keyboard-card .keyboard-pad { overflow:visible; }
+.keyboard-card .keyboard-pad-name { position:relative; z-index:1; }
+.keyboard-card .keyboard-pad > kbd,
+.keyboard-card .keyboard-pad-led { z-index:1; }
+.keyboard-card .keyboard-pad-strike {
+  position:absolute; inset:1px; border-radius:inherit; pointer-events:none;
+  opacity:0; transform:scale(.92); z-index:0;
+  border:0;
+  box-shadow:inset 0 0 18px #d9ffb96b,
+    0 0 10px color-mix(in srgb,var(--pad-light) 55%,transparent);
+}
+.keyboard-card .keyboard-pad.is-hit .keyboard-pad-strike {
+  animation:pad-strike-light .15s cubic-bezier(.12,.7,.25,1) both;
+}
+.keyboard-card .keyboard-pad.is-hit .keyboard-pad-led {
+  background:#f0ffda;
+  box-shadow:0 0 6px #e1ffc2,0 0 12px color-mix(in srgb,var(--pad-light) 56%,transparent),inset 0 1px 0 #fff;
+  animation:pad-led-flare .14s ease-out both;
+}
+@keyframes pad-strike-light {
+  0% { opacity:1; transform:scale(.92); }
+  30% { opacity:.9; transform:scale(1); }
+  100% { opacity:0; transform:scale(1.02); }
+}
+@keyframes pad-led-flare {
+  0% { opacity:1; transform:scale(1.45); }
+  100% { opacity:1; transform:scale(1); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .keyboard-card .keyboard-pad.is-hit .keyboard-pad-strike,
+  .keyboard-card .keyboard-pad.is-hit .keyboard-pad-led { animation:none; }
+  .keyboard-card .keyboard-pad.is-hit .keyboard-pad-strike { opacity:.62; transform:none; }
+}
+
+/* Recording strikes use the same tactile impulse in warm red, not green.
+   Unstruck pads stay white; only the REC switch and actual hits light up. */
+.app .keyboard-card[data-recording="true"] { --pad-light:#f36560; }
+.app .keyboard-card[data-recording="true"] .keyboard-pad.is-hit,
+:root[data-theme="dark"] .app .keyboard-card[data-recording="true"] .keyboard-pad.is-hit {
+  color:#291917;
+  background:radial-gradient(ellipse at 34% 16%,#ffb0a9 0%,#fb7e75 47%,#ee5f58 100%);
+  border:0;
+  box-shadow:inset 0 1px 5px #722c2835,inset 0 -1px 0 #ffdbd655,0 0 15px #f3656077,0 0 6px #ff847755;
+}
+.keyboard-card[data-recording="true"] .keyboard-pad.is-hit > kbd { color:#291917; background:#702c2814; }
+.keyboard-card[data-recording="true"] .keyboard-pad.is-hit .keyboard-pad-strike {
+  box-shadow:inset 0 0 18px #ffdbd66b,0 0 10px #f365608c;
+}
+.keyboard-card[data-recording="true"] .keyboard-pad.is-hit .keyboard-pad-led {
+  background:#fff0eb;
+  box-shadow:0 0 6px #ffcec6,0 0 12px #f3656090,inset 0 1px 0 #fff;
+}

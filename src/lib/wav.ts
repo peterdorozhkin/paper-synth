@@ -1,16 +1,15 @@
 import { DrumEngine } from "./audio";
+import { songPlaybackSections } from "./patterns";
 import type { MuteMap, Page, Song } from "./types";
+import { samplePatternFor, type SamplerData } from "./sampler";
 
-export async function downloadWav(page: Page, song: Song | null, mutes: MuteMap) {
+export async function downloadWav(page: Page, song: Song | null, mutes: MuteMap, sampler?: SamplerData | null) {
   const piece = song ?? page;
-  const sections = song?.arrangement.map(id => {
-    const section = song.sections.find(item => item.letter === id);
-    if (!section) throw new Error("Missing pattern");
-    return section;
-  });
+  const sections = song ? songPlaybackSections(song) : undefined;
+  if (song && sections?.length === 0) throw new Error("No clips in the arrangement.");
   const { audio, offset, length } = await DrumEngine.render({
-    ...page, bpm: piece.bpm, swing: piece.swing, kit: piece.kit, mutes, song: sections,
-  });
+    ...page, sampleSteps: samplePatternFor(page.sampleSteps), bpm: piece.bpm, swing: piece.swing, kit: piece.kit, mutes, song: sections,
+  }, sampler);
 
   // RIFF/WAVE PCM, two interleaved little-endian 16-bit channels.
   const buffer = new ArrayBuffer(44 + length * 4);

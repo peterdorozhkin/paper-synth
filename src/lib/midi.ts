@@ -1,3 +1,4 @@
+import { songPlaybackSections } from "./patterns";
 import { TRACK_IDS, type MuteMap, type Page, type Song, type TrackId } from "./types";
 
 // General MIDI percussion, channel 10. Low floor tom stands in for TOM FX.
@@ -21,7 +22,7 @@ export function encodeMidi(piece: Song | Page, mutes: MuteMap) {
     0, 0xff, 0x58, 4, 4, 2, 24, 8,
   ];
   const sections = "sections" in piece
-    ? piece.arrangement.map(id => piece.sections.find(section => section.letter === id))
+    ? songPlaybackSections(piece)
     : [piece];
   let cursor = 0;
   let last = 0;
