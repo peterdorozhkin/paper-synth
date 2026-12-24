@@ -4448,11 +4448,15 @@ body { background-image: none; }
 
 [data-knob-skin="silver"] .knob-ticks i:nth-child(6) { background: var(--ink); }
 
-/* Shared light paper atmosphere. Summer uses a static finish. */
+/* One quiet, cool paper atmosphere for both light instruments. */
 .app {
-  --ambient-base: linear-gradient(128deg, #f3f0e5 0%, #e5e9e9 48%, #eae5ef 100%);
-  --ambient-plane: linear-gradient(165deg, #ffffff50, transparent 58%),
-    linear-gradient(112deg, #e9edd6 0%, #e8eee8 32%, #e0e6f0 63%, #eee1eb 100%);
+  --ambient-base: linear-gradient(128deg, #eaf1fb 0%, #f5f0fa 47%, #fff 100%);
+  --ambient-plane: var(--ambient-base);
+}
+:root:not([data-theme="dark"]) body { background-color: #fff; }
+:root:not([data-theme="dark"]) .app {
+  background: var(--ambient-base);
+  background-attachment: fixed;
 }
 /* Winter remains an open, monochrome instrument panel. */
 .app[data-knob-skin="silver"] {
@@ -4527,7 +4531,7 @@ body { background-image: none; }
   --orange: var(--accent);
 }
 :root:not([data-theme="dark"]) .app[data-knob-skin="classic"] {
-  background: var(--ambient-plane);
+  background: var(--ambient-base);
   background-attachment: fixed;
 }
 :root:not([data-theme="dark"]) .app[data-knob-skin="classic"] > .topbar { background: #fff; }
@@ -4901,3 +4905,11 @@ body { background-image: none; }
 .pattern-context .pattern-chip[aria-pressed=true] { border-color:transparent; color:var(--paper); background:var(--ink); }
 .pattern-context .pattern-chip.is-playing::after { width:5px;height:5px;right:4px;top:3px; }
 @media(max-width:440px) { .pattern-context { padding:7px 8px; } .pattern-context .pattern-chip { flex-basis:68px;height:50px; } .pattern-context-head { gap:4px; } }
+
+/* Green is an instrument accent, not a light-theme panel tint. */
+:root:not([data-theme="dark"]) .app[data-knob-skin="classic"] .track-row.is-selected {
+  background: linear-gradient(90deg, rgba(28,26,21,.07), transparent 92%);
+}
+:root:not([data-theme="dark"]) .app[data-knob-skin="classic"] .song-section-btn.is-selected {
+  background: rgba(28,26,21,.06);
+}

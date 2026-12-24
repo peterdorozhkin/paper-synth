@@ -54,7 +54,6 @@ import dynamic from "next/dynamic";
 import { instagram, withBasePath } from "@/lib/site";
 import { Logo } from "./Logo";
 import { KeyboardPads } from "./KeyboardPads";
-import { AmbientField } from "./AmbientField";
 import { Signal } from "./Signal";
 import { RetroEqualizer } from "./RetroEqualizer";
 import type { ScanApplyResult } from "./scanner/ScannerModal";
@@ -819,7 +818,6 @@ export function Studio() {
 
   return (
     <div className="app" data-knob-skin={silver ? "silver" : "classic"}>
-      {silver && !projectionOpen && <AmbientField />}
       <header className="topbar instrument-topbar">
         <a className="brand" href="#top" aria-label="neon tibet — back to top">
           <Logo className="brand-name" />
