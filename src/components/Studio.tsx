@@ -1,5 +1,6 @@
 "use client";
 
+import { GESTURE_ENABLED } from "@/lib/features";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -894,7 +895,7 @@ export function Studio() {
           <div className="studio-main">
             <div className="mode-bar">
               <div className="project-actions">
-                <button type="button" className="project-action" onClick={() => setProjectionOpen(true)}><Hand size={14}/> Gesture mode</button>
+                {GESTURE_ENABLED && <button type="button" className="project-action" onClick={() => setProjectionOpen(true)}><Hand size={14}/> Gesture mode</button>}
               </div>
               {instrument === "drums" && collectionTools()}
             </div>
@@ -1038,7 +1039,7 @@ export function Studio() {
               </div>
             </section>
 
-            <section className="scan-card gesture-card" aria-labelledby="gesture-card-title">
+            {GESTURE_ENABLED && <section className="scan-card gesture-card" aria-labelledby="gesture-card-title">
               <div className="scan-art gesture-art" aria-hidden="true">
                 <span className="scan-art-chip"><i/> HAND TRACKING</span>
                 <span className="scan-art-size">LIVE / LOCAL</span>
@@ -1057,7 +1058,7 @@ export function Studio() {
                   <Hand size={16}/> Open gesture mode <ArrowRight size={16}/>
                 </button>
               </div>
-            </section>
+            </section>}
           </aside>
         </section>
         </div>
@@ -1121,7 +1122,7 @@ export function Studio() {
       ) : null}
 
       {showInfo ? <InfoModal onClose={closeInfo} /> : null}
-      {projectionOpen && <GestureProjection page={displayPage} isPlaying={isPlaying} patternPlaying={patternPlaying} engineRef={engineRef}
+      {GESTURE_ENABLED && projectionOpen && <GestureProjection page={displayPage} isPlaying={isPlaying} patternPlaying={patternPlaying} engineRef={engineRef}
         onClose={() => setProjectionOpen(false)} onToggleStep={handleToggleStep}
         onTogglePlay={() => void togglePlay()} onBpmChange={handleBpmChange} onSwingChange={handleSwingChange}
         onTrackSettingChange={handleTrackSettingChange} onDriveChange={handleDriveChange} onSpaceChange={handleSpaceChange} />}

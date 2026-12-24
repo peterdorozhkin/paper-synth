@@ -1,5 +1,6 @@
 "use client";
 
+import { GESTURE_ENABLED } from "@/lib/features";
 import { useEffect } from "react";
 import { ArrowUpRight, Download, Printer, X } from "lucide-react";
 import { withBasePath } from "@/lib/site";
@@ -100,7 +101,7 @@ export function InfoModal({ onClose }: InfoModalProps) {
               </p>
             </div>
           </li>
-          <li>
+          {GESTURE_ENABLED && <li>
             <span className="info-num">04</span>
             <div>
               <h3>Play with gestures</h3>
@@ -108,7 +109,7 @@ export function InfoModal({ onClose }: InfoModalProps) {
                 camera feed. Point at a step, bend your index finger to toggle it, then straighten to tap again. Pinch and move over a knob
                 to adjust it. Camera frames stay on your device.</p>
             </div>
-          </li>
+          </li>}
         </ol>
 
         <div className="info-patches">
