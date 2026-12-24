@@ -876,7 +876,7 @@ export function Studio() {
           </div>
           {projectionOpen ? <div aria-hidden="true" className="hero-visual-placeholder"/> : silver ? <Signal engineRef={engineRef} active={isPlaying} recording={recording} /> : <RetroEqualizer engineRef={engineRef} active={isPlaying} />}
           <div className="hero-side">
-            <p>Edit your beat and export it as WAV or MIDI.</p>
+            <p>Draw beats on paper, edit them and export as WAV or MIDI.</p>
             <div className="hero-actions">
               <button
                 type="button"
