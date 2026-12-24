@@ -2,9 +2,10 @@
 
 import { ChevronDown, Eraser } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react";
+import { PatchSelect } from "./PatchSelect";
 import type { DrumEngine } from "@/lib/audio";
 import {
-  KITS, KIT_LIST, MAX_STEPS, normalizeSteps, type KitId,
+  KITS, MAX_STEPS, normalizeSteps, type KitId,
   TRACKS,
   pad2,
   type MuteMap,
@@ -177,7 +178,7 @@ export const Sequencer = memo(function Sequencer({
             {activeCount} {activeCount === 1 ? "hit" : "hits"}
           </span>
           <label className="seq-inline-steps"><input key={steps} type="number" inputMode="numeric" min={4} max={MAX_STEPS} defaultValue={steps} aria-label="Steps" onFocus={event=>event.currentTarget.select()} onBlur={event=>{const n=event.currentTarget.valueAsNumber; const next=Number.isFinite(n)?normalizeSteps(n):steps; event.currentTarget.value=String(next); if(next!==steps) onStepsChange(next);}} onKeyDown={event=>{if(event.key==="Enter")event.currentTarget.blur();}}/><span>steps</span></label>
-          <label className="seq-inline-patch"><span>PATCH</span><select aria-label="Sound patch" title={kit.desc} value={page.kit} onChange={event=>onKitChange(event.target.value as KitId)}>{KIT_LIST.map(item=><option key={item.id} value={item.id}>{item.letter} · {item.name}</option>)}</select><ChevronDown size={12} aria-hidden="true"/></label>
+          <label className="seq-inline-patch"><span>PATCH</span><PatchSelect kit={page.kit} onKitChange={onKitChange} /><ChevronDown size={12} aria-hidden="true"/></label>
           <span className={`seq-status ${isPlaying ? "is-playing" : ""}`}>
             <span className="status-dot" aria-hidden="true" />
             <span ref={stepLabelRef}>{isPlaying ? `STEP 01 / ${pad2(steps)}` : "READY"}</span>

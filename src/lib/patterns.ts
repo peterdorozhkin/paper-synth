@@ -266,9 +266,37 @@ export function getInstrumentPatterns(song:Song,lane:ClipLane):SongSection[] {
 /** Update lane references and their backwards-compatible single-chain projection. */
 export function withSongClips(song: Song, clips: SongClip[]): Song {
   const clean = sanitizeClips(song, clips);
-  const first = song.sections[0]?.letter ?? "1";
+  let sections = song.sections;
+  // Deleting the final occurrence must never revive an old, audible source.
+  // Reserve one fresh, silent editable clip for each missing instrument.
+  for (const lane of ["drums", "sampler"] as const) {
+    if (clean.some(slot => slot[lane] !== null)) continue;
+    const letter = PATTERN_IDS.find(id => !sections.some(section => section.letter === id));
+    const firstOccupied = clean.findIndex(slot => slot.drums || slot.sampler);
+    const index = firstOccupied >= 0 ? firstOccupied : 0;
+    const other = lane === "drums" ? "sampler" : "drums";
+    const otherSource = sections.find(section => section.letter === clean[index][other]);
+    const steps = otherSource?.steps ?? song.steps;
+    if (letter) {
+      sections = [...sections, {letter, steps, pattern:emptyPattern(), sampleSteps:emptySamplePattern(), lanes:[lane]}];
+      clean[index][lane] = letter;
+    } else {
+      // At the storage limit, attach a silent lane to an existing source
+      // without changing its opposite instrument or moving the timeline.
+      const source = otherSource ?? sections[0];
+      if (!source) continue;
+      sections = sections.map(section => section.letter !== source.letter ? section : {
+        ...section,
+        ...(lane === "drums" ? {pattern:emptyPattern()} : {sampleSteps:emptySamplePattern()}),
+        ...(section.lanes ? {lanes:Array.from(new Set([...section.lanes,lane]))} : {}),
+      });
+      clean[index][lane] = source.letter;
+    }
+  }
+  const first = sections[0]?.letter ?? "1";
   return {
     ...song,
+    sections,
     clips: clean,
     arrangement: clean.map(slot => slot.drums ?? slot.sampler ?? first),
   };
@@ -506,7 +534,7 @@ export function sanitizeStoredSong(value: unknown): Song | null {
     createdAt: typeof candidate.createdAt === "number" ? candidate.createdAt : base.createdAt,
     updatedAt: typeof candidate.updatedAt === "number" ? candidate.updatedAt : base.updatedAt,
   };
-  return Array.isArray(candidate.clips) ? withSongClips(song, candidate.clips) : song;
+  return withSongClips(song, Array.isArray(candidate.clips) ? candidate.clips : getSongClips(song));
 }
 
 function normalizeStoredSteps(value: unknown, fallback: number): number {

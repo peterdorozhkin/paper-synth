@@ -590,17 +590,23 @@ export function Studio() {
       return after>=0?after:occupied;
     });
   },[isPlaying,stopAudio]);
-  const handleClipsChange = useCallback((next: SongClip[]) => {
-    if (!next.length) return;
-    reconcileLiveArrangement(next);
-    updateSong(previous => ({ ...withSongClips(previous, next), source: "manual" }));
-    setSelectedClip(previous => previous && next[previous.index]?.[previous.lane] ? previous : null);
-  }, [updateSong, reconcileLiveArrangement]);
-
   const backupSong = useCallback(() => {
     try { preserveSongDraft(window.localStorage, page, { ...song, source: "manual" }, mutes); return true; }
     catch { return window.confirm("Can’t retain the current draft in Collection. Replace it anyway?"); }
   }, [page, song, mutes]);
+
+  const handleClipsChange = useCallback((next: SongClip[]) => {
+    const missing = (["drums", "sampler"] as const).find(lane => !next.some(slot => !!slot[lane]));
+    if (missing && !backupSong()) return;
+    const normalized = withSongClips(song, next);
+    const normalizedClips = getSongClips(normalized);
+    reconcileLiveArrangement(normalizedClips);
+    updateSong(() => ({ ...normalized, source: "manual" }));
+    if (missing) {
+      const index = normalizedClips.findIndex(slot => !!slot[missing]);
+      if(index>=0){setSelectedClip({lane:missing,index});setSelectedSection(normalizedClips[index][missing]!);}
+    } else setSelectedClip(previous => previous && normalizedClips[previous.index]?.[previous.lane] ? previous : null);
+  }, [song, updateSong, reconcileLiveArrangement, backupSong]);
 
   const handleNewPattern = useCallback((lane: ClipLane, at?: number) => {
     const letter = PATTERN_IDS.find(letter => !song.sections.some(section => section.letter === letter));
@@ -621,11 +627,13 @@ export function Studio() {
   const handleRemoveLanePattern = useCallback((lane:ClipLane,letter:string) => {
     const nextClips = getSongClips(song).map(slot=>({ ...slot, [lane]:slot[lane]===letter?null:slot[lane] }));
     if (!clips.some(slot=>slot[lane]===letter) || !backupSong()) return;
-    reconcileLiveArrangement(nextClips);
-    updateSong(previous=>({...withSongClips(previous,nextClips),source:"manual"}));
-    const nextIndex=nextClips.findIndex(slot=>!!slot[lane]);
+    const normalized=withSongClips(song,nextClips);
+    const normalizedClips=getSongClips(normalized);
+    reconcileLiveArrangement(normalizedClips);
+    updateSong(()=>({...normalized,source:"manual"}));
+    const nextIndex=normalizedClips.findIndex(slot=>!!slot[lane]);
     setSelectedClip(nextIndex>=0?{lane,index:nextIndex}:null);
-    if(nextIndex>=0) setSelectedSection(nextClips[nextIndex][lane]!);
+    if(nextIndex>=0) setSelectedSection(normalizedClips[nextIndex][lane]!);
     setManualEditor(null);
     showToast(`${lane==="drums"?"D":"S"}${letter} removed from Mix · previous draft in Collection`);
   }, [song, clips, backupSong, reconcileLiveArrangement, updateSong, showToast]);
@@ -707,8 +715,9 @@ export function Studio() {
     if (song.sections.length <= 1 || !backupSong()) return;
     const remaining = song.sections.filter(section => section.letter !== letter);
     const nextClips = getSongClips(song).map(clip => ({drums:clip.drums===letter?null:clip.drums,sampler:clip.sampler===letter?null:clip.sampler}));
-    reconcileLiveArrangement(nextClips);
-    setSong(previous => ({ ...withSongClips({ ...previous, sections: remaining }, nextClips), source: "manual", updatedAt: Date.now() }));
+    const normalized=withSongClips({...song,sections:remaining},nextClips);
+    reconcileLiveArrangement(getSongClips(normalized));
+    setSong({...normalized,source:"manual",updatedAt:Date.now()});
     setSelectedClip(null);
     if (selectedSection === letter) setSelectedSection(remaining[0].letter);
   }, [song, selectedSection, backupSong, reconcileLiveArrangement]);

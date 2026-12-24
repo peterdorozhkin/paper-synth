@@ -62,8 +62,9 @@ assert.equal(withSongClips(long, getSongClips(long)).arrangement.length,90);
 const oversized = sanitizeStoredSong({...fixture, clips:Array(MAX_STORED_SONG_CLIPS+1).fill({ drums: "1", sampler: null })});
 assert.equal(oversized.clips.length,MAX_STORED_SONG_CLIPS);
 const silent = withSongClips(fixture, []);
-assert.deepEqual(getSongClips(silent), [{drums:null,sampler:null}]);
-assert.deepEqual(songPlaybackSections(silent), []);
+assert.deepEqual(getSongClips(silent), [{drums:"4",sampler:"5"}]);
+assert.deepEqual(songPlaybackSections(silent).map(slot=>[slot.slotIndex,slot.pattern,slot.sampleSteps]), [[0,emptyPattern(),emptySamplePattern()]]);
+assert.equal(silent.sections.length,fixture.sections.length+2);
 const blank = { drums: null, sampler: null };
 const single = withSongClips(fixture, [{ drums: "1", sampler: "1" }, ...Array(7).fill(blank)]);
 assert.equal(getSongClips(single).length, 8);
@@ -81,9 +82,9 @@ assert.deepEqual(songPlaybackSections(scattered)[1].sampleSteps,emptySamplePatte
 assert.deepEqual(getSongClips(sanitizeStoredSong(JSON.parse(JSON.stringify(scattered)))),scattered.clips);
 const allBlank = withSongClips(fixture,Array(8).fill(blank));
 assert.equal(getSongClips(allBlank).length,8);
-assert.deepEqual(songPlaybackSections(allBlank),[]);
+assert.deepEqual(songPlaybackSections(allBlank).map(slot=>slot.slotIndex),[0]);
 const damaged = sanitizeStoredSong({...fixture, clips:[null,{drums:"missing",sampler:"2"},{drums:1,sampler:"X"}]});
-assert.deepEqual(damaged.clips, [{drums:null,sampler:null},{drums:null,sampler:"2"},{drums:null,sampler:null}]);
+assert.deepEqual(damaged.clips, [{drums:null,sampler:null},{drums:"4",sampler:"2"},{drums:null,sampler:null}]);
 console.log("Song clips: legacy dual-lane migration, independent rests, skipped empty slots with physical indices, one-slot loop, round-trip storage, clone and bounded legacy chains passed.");
 const { DrumEngine } = require("../src/lib/audio.ts");
 const engine = new DrumEngine({ song: [] }, () => {});
@@ -93,12 +94,12 @@ engine.playing = true;
 engine.scheduleStep = () => { throw new Error("An empty arrangement scheduled a stale pattern"); };
 engine.schedulerTick();
 assert.equal(engine.isPlaying,false);
-const { downloadWav } = require("../src/lib/wav.ts");
+
 (async () => {
   await engine.play();
   assert.equal(engine.isPlaying,false);
-  await assert.rejects(() => downloadWav({},allBlank,{}), /No clips in the arrangement/);
-  console.log("Explicit empty arrangement: no playback, no audio initialization, no WAV rendering.");
+
+  console.log("Low-level empty engine: no playback or audio initialization.");
 })().catch(err => { console.error(err); process.exitCode = 1; });
 
 // The instrument shelf is tied to occupied Mix references, not source bank.
@@ -108,8 +109,19 @@ const removed=withSongClips(shelfSong,[{drums:null,sampler:"1"},{drums:"1",sampl
 assert.deepEqual(getInstrumentPatterns(removed,"drums").map(p=>p.letter),["1"]);
 assert.deepEqual(getInstrumentPatterns(removed,"sampler").map(p=>p.letter),["1","3"]);
 const noDrums=withSongClips(removed,[{drums:null,sampler:"1"},{drums:null,sampler:"3"}]);
-assert.deepEqual(getInstrumentPatterns(noDrums,"drums"),[]);
-console.log("Instrument shelves reflect unique placed clips in playback order; deleting last occurrence hides it without touching other lane.");
+assert.deepEqual(getInstrumentPatterns(noDrums,"drums").map(p=>p.letter),["4"]);
+assert.deepEqual(getInstrumentPatterns(noDrums,"drums")[0].pattern,emptyPattern());
+assert.equal(noDrums.sections.length,removed.sections.length+1);
+assert.deepEqual(getInstrumentPatterns(noDrums,"sampler").map(p=>p.letter),["1","3"]);
+assert.deepEqual(getSongClips(sanitizeStoredSong(JSON.parse(JSON.stringify(noDrums)))),noDrums.clips);
+// Scanner-style independent lane references preserve the complete handwritten order.
+const scanStyle=withSongClips(fixture,[{drums:"2",sampler:null},{drums:"1",sampler:null},{drums:"2",sampler:null}]);
+assert.deepEqual(scanStyle.clips.map(slot=>slot.drums),["2","1","2"]);
+assert.equal(scanStyle.clips[0].sampler,"4");
+assert.deepEqual(scanStyle.sections.at(-1).sampleSteps,emptySamplePattern());
+assert.equal(getInstrumentPatterns(createSeedSong(),"drums").length,1);
+assert.equal(getInstrumentPatterns(createSeedSong(),"sampler").length,1);
+console.log("Instrument shelves reflect unique placed clips in playback order; deleting last occurrence replaces it with a new silent source without touching other lane.");
 
 // Live deletion changes the mapped physical slot, never the running clock.
 // No AudioContext or sample triggers are used in this structural check.

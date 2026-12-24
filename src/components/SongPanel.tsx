@@ -89,7 +89,7 @@ export function SongPanel({song, clips, selectedClip, activeTokenIndex, onSelect
   function remove(lane:ClipLane,index:number) {
     if(!slots[index]?.[lane])return;
     const next=cloneSlots(); next[index][lane]=null;
-    onClipsChange(next); setPlacement({lane,index});
+    onClipsChange(next); setPlacement(next.some(slot=>!!slot[lane]) ? {lane,index} : null);
   }
   function dragStart(event:DragEvent,source:ClipPosition) {
     if(!slots[source.index]?.[source.lane])return;
@@ -121,7 +121,7 @@ export function SongPanel({song, clips, selectedClip, activeTokenIndex, onSelect
         if((key==="backspace"||key==="delete")&&selected){
           event.preventDefault();
           const next=slots.map(slot=>({...slot}));next[selected.index][selected.lane]=null;
-          onClipsChange(next);setPlacement({lane:selected.lane,index:selected.index});
+          onClipsChange(next);setPlacement(next.some(slot=>!!slot[selected.lane]) ? {lane:selected.lane,index:selected.index} : null);
         }
         return;
       }

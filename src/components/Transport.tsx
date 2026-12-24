@@ -6,12 +6,12 @@ import type { DrumEngine } from "@/lib/audio";
 import {
   BPM_MAX,
   BPM_MIN,
-  KIT_LIST,
   MAX_STEPS,
   normalizeSteps,
   clamp,
   type KitId,
 } from "@/lib/types";
+import { PatchSelect } from "./PatchSelect";
 import { LevelMeter } from "./LevelMeter";
 
 interface TransportProps {
@@ -161,7 +161,6 @@ export function Transport({
       {onRandom && <button type="button" className="shared-random" aria-label="Random" title="Generate a random pattern for each instrument" onClick={onRandom}>
         <Shuffle size={17} aria-hidden="true"/><span>Random</span>
       </button>}
-      <span className="shared-clock-status"><i/> SHARED CLOCK</span>
       </>}
       {variant === "drums" && <>
       <div className="ctl ctl-steps">
@@ -190,19 +189,7 @@ export function Transport({
       <div className="ctl ctl-kit">
         <span className="ctl-label">PATCH</span>
         <div className="patch-select-wrap">
-          <select
-            className="patch-select"
-            aria-label="Sound patch"
-            value={kit}
-            title={KIT_LIST.find((item) => item.id === kit)?.desc}
-            onChange={(event) => onKitChange(event.target.value as KitId)}
-          >
-            {KIT_LIST.map((item) => (
-              <option key={item.id} value={item.id} title={item.desc}>
-                {item.letter} · {item.name}
-              </option>
-            ))}
-          </select>
+          <PatchSelect className="patch-select" kit={kit} onKitChange={onKitChange} />
           <ChevronDown size={14} aria-hidden="true" />
         </div>
       </div>
