@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type RefObject } from "react";
-import { Play, Square } from "lucide-react";
+import { ChevronDown, Play, Shuffle, Square } from "lucide-react";
 import type { DrumEngine } from "@/lib/audio";
 import {
   BPM_MAX,
@@ -18,6 +18,7 @@ interface TransportProps {
   isPlaying: boolean;
   onTogglePlay: () => void;
   audioLoading?: boolean;
+  visualsPaused?: boolean;
   onAudioIntent?: () => void;
   bpm: number;
   onBpmChange: (bpm: number) => void;
@@ -31,6 +32,7 @@ interface TransportProps {
   variant?: "shared" | "drums";
   instruments?: { drums: boolean; samples: boolean };
   onInstrumentToggle?: (instrument: "drums" | "samples") => void;
+  onRandom?: () => void;
 }
 
 function BpmInput({
@@ -94,6 +96,7 @@ export function Transport({
   isPlaying,
   onTogglePlay,
   audioLoading = false,
+  visualsPaused = false,
   onAudioIntent,
   bpm,
   onBpmChange,
@@ -107,6 +110,7 @@ export function Transport({
   variant = "shared",
   instruments,
   onInstrumentToggle,
+  onRandom,
 }: TransportProps) {
   const [stepDraft, setStepDraft] = useState<string | null>(null);
   const changeSteps = (value: number) => {
@@ -140,7 +144,7 @@ export function Transport({
           <span className="play-btn-label">{audioLoading ? "WAIT" : isPlaying ? "STOP" : "PLAY"}</span>
           <kbd className="play-btn-kbd">space</kbd>
         </button>
-        <LevelMeter engineRef={engineRef} active={isPlaying} />
+        <LevelMeter engineRef={engineRef} active={isPlaying && !visualsPaused} />
       </div>
 
       <span className="transport-divider" aria-hidden="true" />
@@ -154,6 +158,9 @@ export function Transport({
           <button key={key} type="button" className="shared-instrument-toggle" aria-label={`Toggle ${label} sound`} aria-pressed={instruments[key]}
             onClick={()=>onInstrumentToggle(key)}><i aria-hidden="true"/><span className="shared-instrument-name">{label}</span><span className="shared-instrument-short" aria-hidden="true">{short}</span></button>)}
       </div>}
+      {onRandom && <button type="button" className="shared-random" aria-label="Random" title="Generate a random pattern for each instrument" onClick={onRandom}>
+        <Shuffle size={17} aria-hidden="true"/><span>Random</span>
+      </button>}
       <span className="shared-clock-status"><i/> SHARED CLOCK</span>
       </>}
       {variant === "drums" && <>
@@ -182,20 +189,21 @@ export function Transport({
 
       <div className="ctl ctl-kit">
         <span className="ctl-label">PATCH</span>
-        <div className="seg seg-kit" role="group" aria-label="Sound patch">
-          {KIT_LIST.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`seg-btn kit-btn ${kit === item.id ? "is-active" : ""}`}
-              onClick={() => onKitChange(item.id)}
-              aria-pressed={kit === item.id}
-              title={`${item.letter} · ${item.name} — ${item.desc}`}
-            >
-              <b>{item.letter}</b>
-              <span>{item.name}</span>
-            </button>
-          ))}
+        <div className="patch-select-wrap">
+          <select
+            className="patch-select"
+            aria-label="Sound patch"
+            value={kit}
+            title={KIT_LIST.find((item) => item.id === kit)?.desc}
+            onChange={(event) => onKitChange(event.target.value as KitId)}
+          >
+            {KIT_LIST.map((item) => (
+              <option key={item.id} value={item.id} title={item.desc}>
+                {item.letter} · {item.name}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={14} aria-hidden="true" />
         </div>
       </div>
       </>}

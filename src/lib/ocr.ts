@@ -95,7 +95,7 @@ export function parseConfigText(engineText: string, allowFallback = true): OcrPa
   const bpmRaw = matchField(upper, /\b(?:(?:[B8]\s*P\s*[MN]|G\s*[PE]\s*M(?=\s*[:.=]))|ВРИ|ТЕМП|TEMPO)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT](?:\s*[0-9OQDIL|!ZSGBT]){1,2})(?!\s*[0-9])(?![A-ZА-Я])/);
   const swingRaw = matchField(haystack, /(?:SWING|SWNG|SWINC|СВИНГ|5WING)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT]{1,3})/);
   const stepsRaw = matchField(upper, /\b(?:STEPS|STEP|STPS|STFPS|5TEPS|ШАГИ)\s*[.:\-=]*\s*([0-9OQDIL|!ZSGBT](?:\s*[0-9OQDIL|!ZSGBT])?)(?!\s*[0-9])(?![A-ZА-Я])/);
-  const patchRaw = matchField(haystack, /(?:PATCH|PACH|PATCN|ПАТЧ)\s*[.:\-=]*\s*([ABC])/);
+  const patchRaw = matchField(haystack, /(?:PATCH|PACH|PATCN|ПАТЧ)\s*[.:\-=]*\s*([A-F])/);
 
   if (bpmRaw) {
     const bpm = cleanNumeric(bpmRaw);

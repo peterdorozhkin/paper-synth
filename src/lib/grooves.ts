@@ -1,9 +1,9 @@
 import { clonePattern, createSeedPage, defaultTrackSettings, emptyMutes, patternFromSteps, sanitizeStoredPage, sanitizeStoredSong, type StepMap } from "./patterns";
-import { KITS, TRACK_IDS, type KitId, type MuteMap, type Page, type Pattern, type Song, type TrackId } from "./types";
+import { KITS, TRACK_IDS, type BaseKitId, type MuteMap, type Page, type Pattern, type Song, type TrackId } from "./types";
 
 type Range = [number, number];
 type Groove = {
-  kit: KitId;
+  kit: BaseKitId;
   bpm: Range;
   swing: Range;
   steps: 8 | 16 | 32;
@@ -88,7 +88,7 @@ const vocabulary = {
   },
 };
 
-function grooveTitles(kit: KitId, previous: (string | undefined)[], random: () => number) {
+function grooveTitles(kit: BaseKitId, previous: (string | undefined)[], random: () => number) {
   const { texture, pulse, places } = vocabulary[kit];
   const pick = (items: string[]) => items[Math.floor(random() * items.length)];
   // Walk the combinations on collision, even with a constant random source.

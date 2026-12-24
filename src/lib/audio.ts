@@ -1,8 +1,9 @@
-import type { SamplerData } from "./sampler";
+import type { SamplerData, SamplePattern } from "./sampler";
 import { renderTomFx } from "./dust";
 import {
   clamp,
   TRACK_IDS,
+  type BaseKitId,
   type KitId,
   type MuteMap,
   type Pattern,
@@ -11,9 +12,12 @@ import {
 } from "./types";
 
 export interface EngineSongSection {
+  /** Physical column in the arrangement editor, not the compact playback index. */
+  slotIndex?: number;
   letter: string;
   steps: number;
   pattern: Pattern;
+  sampleSteps?: SamplePattern;
 }
 
 export interface EngineData {
@@ -22,6 +26,7 @@ export interface EngineData {
   steps: number;
   kit: KitId;
   pattern: Pattern;
+  sampleSteps?: SamplePattern;
   trackSettings: TrackSettingsMap;
   mutes: MuteMap;
   drive: number;
@@ -57,7 +62,7 @@ interface KitSynth {
   humanize: number;
 }
 
-const KIT_SYNTH: Record<KitId, KitSynth> = {
+const BASE_KIT_SYNTH: Record<BaseKitId, KitSynth> = {
   dust: {
     kickF: 48,
     kickPitch: 3.3,
@@ -136,6 +141,22 @@ const KIT_SYNTH: Record<KitId, KitSynth> = {
     delayMix: 0.62,
     humanize: 0.007,
   },
+};
+
+/** Curated remixes of the existing instrument voices. Only pre-existing voice
+ * definitions are used; per-kit knob presets are applied in patterns.ts. */
+const { dust, glass, rain } = BASE_KIT_SYNTH;
+const KIT_SYNTH: Record<KitId, KitSynth> = {
+  ...BASE_KIT_SYNTH,
+  tunnel: { ...dust, kickF: rain.kickF, kickPitch: rain.kickPitch, kickDecay: rain.kickDecay,
+    snareF: glass.snareF, snareDecay: glass.snareDecay, snareTone: glass.snareTone,
+    hatCut: glass.hatCut, hatDecay: glass.hatDecay, openDecay: glass.openDecay,
+    reverbSeconds: glass.reverbSeconds, reverbDecay: glass.reverbDecay, reverbLift: glass.reverbLift },
+  chrome: { ...glass, kickF: dust.kickF, kickPitch: dust.kickPitch, kickDecay: dust.kickDecay,
+    clapF: dust.clapF, clapDecay: dust.clapDecay, tomF: dust.tomF, tomDecay: dust.tomDecay },
+  hush: { ...rain, kickF: dust.kickF, kickPitch: dust.kickPitch, kickDecay: dust.kickDecay,
+    rimF: dust.rimF, rimMod: dust.rimMod, rimDecay: dust.rimDecay,
+    tomFxF: dust.tomFxF, tomFxDecay: dust.tomFxDecay },
 };
 
 const REVERB_SEND: Record<TrackId, number> = {
@@ -228,7 +249,7 @@ function makeDriveCurve(amount: number): Float32Array<ArrayBuffer> {
 export class DrumEngine {
   private ctx: AudioContext | OfflineAudioContext | null = null;
   private data: EngineData;
-  private onStep: (step: number, section?: number) => void;
+  private onStep: (step: number, section?: number, slotIndex?: number) => void;
 
   private mixIn: GainNode | null = null;
   private drumBus: GainNode | null = null;
@@ -273,35 +294,38 @@ export class DrumEngine {
   private songStep = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
   private raf: number | null = null;
-  private uiQueue: Array<{ step: number; time: number; endTime: number; section?: number; samplerStep: number }> = [];
+  private uiQueue: Array<{ step: number; time: number; endTime: number; section?: number; samplerStep: number; slotIndex?: number; drumLetter?:string }> = [];
   private lastUiEvent: (typeof this.uiQueue)[number] | null = null;
   private lastDrive = -1;
 
-  constructor(data: EngineData, onStep: (step: number, section?: number) => void) {
+  constructor(data: EngineData, onStep: (step: number, section?: number, slotIndex?: number) => void) {
     this.data = data;
     this.onStep = onStep;
   }
 
   /** Render the same voices and effects as live playback, without touching its clock. */
-  static async render(data: EngineData) {
+  static async render(data: EngineData, sampler?: SamplerData | null) {
+    if (data.song?.length === 0) throw new Error("No clips in the arrangement.");
     const rate = 44100;
     const sections = data.song ?? [data];
     const stepDuration = 15 / data.bpm;
     const duration = sections.reduce((sum, section) => sum + section.steps, 0) * stepDuration;
     // Pre-roll a cycle for loops, so delay and reverb carry across the seam.
     const start = data.song ? 0.2 : duration + 0.2;
-    const tail = data.song ? Math.max(2, KIT_SYNTH[data.kit].reverbSeconds) : 0;
+    const sampleTail = sampler?.enabled ? Math.max(0, ...sampler.voices.map(voice => (voice.buffer?.duration ?? 0) / voice.rate)) : 0;
+    const tail = data.song ? Math.max(2, KIT_SYNTH[data.kit].reverbSeconds, sampleTail) : 0;
     const offset = Math.round(start * rate);
     const length = Math.round((duration + tail) * rate);
     const context = new OfflineAudioContext(2, offset + length, rate);
     const engine = new DrumEngine(data, () => {});
     engine.ctx = context;
+    if (sampler) engine.sampler = sampler;
     engine.buildGraph(context);
     const schedule = (base: number) => {
       let cursor = 0;
       for (const section of sections) {
         for (let step = 0; step < section.steps; step++) {
-          engine.scheduleStep(step, base + cursor * stepDuration, section.pattern, section.steps);
+          engine.scheduleStep(step, base + cursor * stepDuration, section.pattern, section.steps, undefined, section.sampleSteps);
           cursor++;
         }
       }
@@ -342,16 +366,18 @@ export class DrumEngine {
       else { upcoming = event; break; }
     }
     const song = this.data.song;
-    const result = (event: { step: number; section?: number }) => ({
-      step: event.step,
-      ...(event.section !== undefined && song?.[event.section]
-        ? { letter: song[event.section].letter } : {}),
-    });
+    const indexOf = (event: {section?:number;slotIndex?:number}) => event.slotIndex!==undefined
+      ? song?.findIndex(section=>section.slotIndex===event.slotIndex) : event.section;
+    const result = (event: { step: number; section?: number; slotIndex?:number;drumLetter?:string }) => {
+      const index=indexOf(event);
+      const letter=index===undefined||index<0?undefined:song?.[index]?.letter;
+      return {step:event.step,...(letter && (event.drumLetter===undefined||event.drumLetter===letter)?{letter}:{})};
+    };
     if (!previous) return upcoming ? result(upcoming) : null;
     if (!upcoming) {
       // The next onset can be outside the scheduler lookahead at low BPM.
       // Project it from the previous event, preserving odd lengths and song wraps.
-      const section = previous.section;
+      const section = indexOf(previous);
       const length = song && section !== undefined ? song[section]?.steps : this.data.steps;
       if (!length || now > previous.endTime + 15 / this.data.bpm) return null;
       const step = (previous.step + 1) % length;
@@ -366,6 +392,21 @@ export class DrumEngine {
   setData(data: EngineData): void {
     const previous = this.data;
     const kitChanged = data.kit !== previous.kit;
+    // Keep the scheduling clock running during live arrangement edits. The
+    // old compact array index can change when a physical slot is removed.
+    if(this.playing && previous.song?.length && data.song?.length && previous.song!==data.song){
+      const old=previous.song[this.songIndex];
+      if(old?.slotIndex!==undefined){
+        const same=data.song.findIndex(section=>section.slotIndex===old.slotIndex);
+        if(same>=0){
+          this.songIndex=same;
+          if(this.songStep>=data.song[same].steps) this.songStep=0;
+        }else{
+          const next=data.song.findIndex(section=>(section.slotIndex??-1)>old.slotIndex!);
+          this.songIndex=next>=0?next:0;this.songStep=0;
+        }
+      } else if(this.songIndex>=data.song.length){this.songIndex=0;this.songStep=0;}
+    }
     this.data = data;
     // Pattern, mute and arrangement updates are read by the scheduler. They
     // do not need to rewrite every AudioParam in the mixer on each pad click.
@@ -392,8 +433,9 @@ export class DrumEngine {
   }
 
   async play(): Promise<void> {
+    if (this.data.song?.length === 0) return;
     const ctx = await this.ensure();
-    if (this.playing) return;
+    if (this.playing || this.data.song?.length === 0) return;
     this.playing = true;
     this.nextStep = 0;
     this.samplerStep = 0;
@@ -441,7 +483,7 @@ export class DrumEngine {
     const voice = this.sampler?.voices[index];
     const channel = this.sampleVoiceGains[index];
     if (!ctx || !channel || !voice?.buffer || (!preview && voice.muted)) return;
-    if (this.sampleSources.size >= 24) {
+    if ("close" in ctx && this.sampleSources.size >= 24) {
       const oldest = this.sampleSources.values().next().value;
       if (oldest) { try { oldest.stop(); } catch {} this.sampleSources.delete(oldest); }
     }
@@ -678,7 +720,9 @@ export class DrumEngine {
   private schedulerTick(): void {
     const ctx = this.ctx;
     if (!ctx || !this.playing) return;
-    const song = this.data.song && this.data.song.length > 0 ? this.data.song : null;
+    const song = this.data.song ?? null;
+    // Explicitly empty song data must never fall back to the currently edited pattern.
+    if (song?.length === 0) { this.stop(); return; }
 
     const stepSeconds = 60 / clamp(this.data.bpm, 40, 220) / 4;
     // Background tabs or a slow device can suspend timers. Skip missed beats
@@ -718,6 +762,7 @@ export class DrumEngine {
           section.pattern,
           sectionSteps,
           this.songIndex,
+          section.sampleSteps,
         );
         this.nextStepTime += stepSeconds;
         this.songStep += 1;
@@ -741,6 +786,7 @@ export class DrumEngine {
     pattern: Pattern,
     steps: number,
     section?: number,
+    sampleSteps?: SamplePattern,
   ): void {
     const ctx = this.ctx;
     if (!ctx) return;
@@ -760,16 +806,17 @@ export class DrumEngine {
       this.triggerTrack(id, time + this.humanizeOffset(id), accent * VELOCITY[id], false);
     }
 
-    const sampleStep = this.samplerStep;
+    const sampleStep = section !== undefined || sampleSteps ? step % 16 : this.samplerStep;
     if (this.sampler?.enabled) {
       this.sampler.voices.forEach((voice, index) => {
-        if (voice.steps[sampleStep]) this.triggerSample(index, time);
+        if ((sampleSteps?.[index] ?? voice.steps)[sampleStep]) this.triggerSample(index, time);
       });
     }
     this.samplerStep = (sampleStep + 1) % 16;
     const nextStep = (step + 1) % steps;
     const endTime = baseTime + stepSeconds + (nextStep % 2 === 1 ? swingDelay : 0);
-    this.uiQueue.push({ step, time, endTime, section, samplerStep: sampleStep });
+    const scheduled=section!==undefined?this.data.song?.[section]:undefined;
+    this.uiQueue.push({ step, time, endTime, section, samplerStep: sampleStep, slotIndex:scheduled?.slotIndex, drumLetter:scheduled?.letter });
   }
 
   private humanizeOffset(id: TrackId): number {
@@ -789,7 +836,7 @@ export class DrumEngine {
       const event = this.uiQueue.shift();
       if (event) {
         this.lastUiEvent = event;
-        this.onStep(event.step, event.section);
+        this.onStep(event.step, event.section, event.slotIndex);
       }
     }
     this.raf = requestAnimationFrame(() => this.flushUiQueue());

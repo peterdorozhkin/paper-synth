@@ -1026,7 +1026,7 @@ export function ScannerModal({
                 </div>
                 <div>
                   <span>Sound</span>
-                  <b>A DUST · B GLASS · C RAIN</b>
+                  <b>{KIT_LIST.map(kit => `${kit.letter} ${kit.name}`).join(" · ")}</b>
                 </div>
               </div>
 

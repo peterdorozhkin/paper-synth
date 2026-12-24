@@ -22,11 +22,13 @@ export function LevelMeter({ engineRef, active, bars = 5 }: LevelMeterProps) {
       return;
     }
 
+    const mobile = window.matchMedia("(max-width: 720px)");
     let raf = 0;
     let smooth = 0;
     const thresholds = [0.04, 0.1, 0.18, 0.3, 0.45, 0.62];
     let last = 0;
     const tick = (now: number) => {
+      if (mobile.matches) return;
       if (last && now - last < 30) { raf = requestAnimationFrame(tick); return; }
       last = now;
       const raw = engineRef.current?.getLevel() ?? 0;
@@ -39,8 +41,14 @@ export function LevelMeter({ engineRef, active, bars = 5 }: LevelMeterProps) {
       });
       raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const refresh = () => {
+      cancelAnimationFrame(raf);
+      last = 0;
+      if (!mobile.matches) raf = requestAnimationFrame(tick);
+    };
+    mobile.addEventListener("change", refresh);
+    refresh();
+    return () => { cancelAnimationFrame(raf); mobile.removeEventListener("change", refresh); };
   }, [active, engineRef]);
 
   return (

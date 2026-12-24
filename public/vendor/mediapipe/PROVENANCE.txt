@@ -1,0 +1,20 @@
+MediaPipe Vision runtime and Hand Landmarker model (Google)
+
+WASM runtime: @mediapipe/tasks-vision 0.10.21, installed from npm, wasm/ files copied unchanged.
+SDK: https://www.npmjs.com/package/@mediapipe/tasks-vision/v/0.10.21
+Repository: https://github.com/google-ai-edge/mediapipe
+SDK/runtime license: Apache-2.0 (per package.json, LICENSE included).
+
+Model: MediaPipe Hand Landmarker Full FP16, immutable version 1 (unchanged).
+Original source: https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+Official documentation: https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker
+Official linked model card: https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full
+Model license: Apache-2.0, according to the linked model card.
+SHA-256: fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1 (verified against that card).
+
+Files are loaded only when the user explicitly enables the camera in Gesture mode.
+All camera frame processing occurs in the local browser; no image upload or external model CDN is used.
+
+Performance revision: the adjacent vision_bundle.mjs is copied unchanged from
+@mediapipe/tasks-vision 0.10.21; gesture-worker.js is application code that runs
+the SDK in a dedicated local worker, using transferable downscaled video frames.

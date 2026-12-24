@@ -4786,3 +4786,118 @@ body { background-image: none; }
   background-color:#191b1d;
   background-image:none;
 }
+
+/* The song structure lives in Mix; instrument tabs only show edit context. */
+.pattern-context { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:2px 3px; min-width:0; }
+.pattern-context b { color:var(--ink); font-weight:700; font-size:12px; }
+.pattern-context-playing { color:var(--muted); font-size:9px; }
+.sampler-view > .pattern-context { margin:0 0 12px; }
+.gesture-art { background:#191b1d; background-image:none; }
+.gesture-art-screen { position:absolute; width: min(74%, 230px); left:50%; top:53%; transform:translate(-50%,-40%); padding:14px; border:1px solid #ffffff24; border-radius:12px; background:#141617; box-shadow:0 16px 30px #0005; }
+.gesture-art-grid { display:grid; grid-template-columns:repeat(8,1fr); gap:4px; }
+.gesture-art-grid i { aspect-ratio:1; border:1px solid #ffffff29; border-radius:3px; background:#ffffff08; }
+.gesture-art-controls { display:flex; justify-content:space-around; margin-top:12px; }
+.gesture-art-controls i { width:21px; height:21px; border-radius:50%; border:1px solid #ffffff50; background:radial-gradient(circle,#aaa 13%,#4f5151 38%,#191b1d 41%); position:relative; }
+.gesture-art-controls i::after { content:""; position:absolute; width:2px;height:7px;background:#ededed;top:2px;left:calc(50% - 1px);border-radius:1px; }
+.gesture-art-pointer { position:absolute; color:#83c94d; right:22%; top:26%; transform:translate(50%, -40%); width:43px; height:43px; border-radius:50%; border:1px solid #83c94d; background:#17251cbb; display:grid; place-items:center; box-shadow:0 0 0 5px #83c94d15; }
+.gesture-art-frame { position:absolute; top:54%; left:50%; transform:translate(-50%,-50%); width:96%; height:86%; pointer-events:none; color:#ffffff1a; }
+@media (max-width:560px) { .pattern-context .project-action { min-height:32px; } .pattern-context .eyebrow { font-size:10px; } }
+
+/* Mix: one timeline feeding exactly two instrument tracks. Scroll just the
+   step editors, not the mixer knobs or track labels. */
+#mix-view .mix-workspace { padding:clamp(12px,2.4vw,25px); min-width:0; }
+#mix-view .shared-arrangement { margin:0; }
+#mix-view .shared-arrangement .song-workflow { padding:0; border:0; border-radius:0; background:none!important; box-shadow:none; }
+#mix-view .mix-deck { padding:16px 0 0; border-top:1px solid var(--line); margin-top:12px; }
+#mix-view .mix-tracks-header { display:flex; flex-wrap:wrap; align-items:center; gap:9px; margin:0 0 10px; font-size:11px; color:var(--muted); }
+#mix-view .mix-tracks-header strong { font:600 10px var(--font-mono); color:var(--ink); }
+#mix-view .mix-tracks-header > span:last-child { margin-left:auto; }
+#mix-view .mix-timeline { overflow:visible; }
+#mix-view .mix-grid-inner { min-width:0; padding:0; }
+#mix-view .mix-instrument { margin-bottom:9px; }
+#mix-view .mix-instrument:last-child { margin-bottom:0; }
+#mix-view .mix-lane-heading { position:static; width:100%; min-width:0; }
+#mix-view .mix-pattern-body { overflow-x:auto; min-width:0; padding:2px 0; scrollbar-width:thin; overscroll-behavior-x:contain; }
+#mix-view .mix-pattern-grid { min-width:var(--mix-min); }
+@media (max-width:600px) {
+  #mix-view .mix-workspace { padding:12px; }
+  #mix-view .mix-deck { padding-top:12px; }
+  #mix-view .mix-instrument { padding-inline:8px; }
+  #mix-view .mix-tracks-header > span:last-child { font-size:10px; }
+}
+
+#mix-view .mix-clip-editor { min-width:0; padding:12px; border-top:1px solid var(--line); }
+#mix-view .mix-clip-editor .mix-pattern-body { display:block; }
+#mix-view .mix-clip-editor .mix-tracks-header { margin-bottom:9px; }
+#mix-view .mix-inline-controls { display:flex; flex:none; align-items:center; gap:7px; }
+#mix-view .mix-inline-controls .mix-selector-param,#mix-view .mix-inline-controls .knob-param { width:48px; min-width:48px; }
+#mix-view .mix-channel-switch { background:transparent; padding:0; border:0; height:42px; min-width:42px; display:grid; place-items:center; }
+.seq-meta .seq-clear { gap:5px; font-size:11px; }
+
+/* Pattern-specific controls, inside the sequencer header rather than a separate strip. */
+.seq-meta .seq-inline-patch,.seq-meta .seq-inline-steps { display:inline-flex; align-items:center; gap:5px; height:30px; border:1px solid var(--line); border-radius:8px; padding:0 7px; color:var(--muted); font:500 9px var(--font-mono); letter-spacing:.055em; text-transform:uppercase; white-space:nowrap; }
+.seq-meta .seq-inline-patch { background:var(--paper-3); position:relative; }
+.seq-meta .seq-inline-patch select { appearance:none; border:none; padding:0 16px 0 0; min-height:28px; background:transparent; color:var(--ink); font:600 10px var(--font-mono); cursor:pointer; }
+.seq-meta .seq-inline-patch select option { background:var(--paper-2); color:var(--ink); }
+.seq-inline-patch > svg { position:absolute; right:6px; pointer-events:none; color:var(--muted); }
+.seq-meta .seq-inline-steps input { width:27px; padding:0; border:0; background:transparent; color:var(--ink); font:600 12px var(--font-mono); text-align:center; appearance:textfield; }
+.seq-inline-steps input::-webkit-inner-spin-button,.seq-inline-steps input::-webkit-outer-spin-button { appearance:none; margin:0; }
+.seq-meta .seq-clear { min-height:30px; padding:5px 8px; }
+@media(max-width:560px) { .seq-meta .seq-inline-patch,.seq-meta .seq-inline-steps {height:29px} .seq-meta .seq-clear {min-height:29px} }
+
+#mix-view .arr-actions .library-tools { gap:4px; display:flex; flex-wrap:wrap; margin:0; }
+#mix-view .arr-actions .library-tools > button { border-radius:9px; min-height:34px; padding:6px 9px; font-size:11px; }
+@media(max-width:640px) { #mix-view .arr-actions .library-tools { flex:1 1 100%; } #mix-view .arr-actions .library-tools > button { flex:1 1 auto; } }
+
+/* Quiet focus treatment: no oversized browser rings around the controls.
+   Keyboard focus remains identifiable through a subtle contrast change. */
+.app :is(button,input,select,textarea,a,[tabindex],[role="button"],[role="switch"],[role="slider"]):focus,
+.app :is(button,input,select,textarea,a,[tabindex],[role="button"],[role="switch"],[role="slider"]):focus-visible,
+.app .patch-select-wrap:focus-within { outline:none!important; outline-offset:0!important; }
+.app :is(button,a,[tabindex],[role="switch"],[role="slider"]):focus-visible { filter:brightness(.92); }
+:root[data-theme="dark"] .app :is(button,a,[tabindex],[role="switch"],[role="slider"]):focus-visible { filter:brightness(1.13); }
+.app :is(input,textarea,select):focus-visible { border-bottom-color:var(--ink); }
+.app .arr-clip-cell.is-current,.app .arr-clip-cell.is-placement,.app .arr-clip-cell.is-drop-target { outline:none!important; }
+@media (forced-colors:active) {
+ .app :is(button,input,select,textarea,a,[tabindex],[role="switch"],[role="slider"]):focus-visible { outline:2px solid Highlight!important; }
+}
+
+/* Pattern selection stays next to the grid, with the live transport separate. */
+.pattern-context-controls { display:flex; flex-wrap:wrap; align-items:center; gap:7px; min-width:0; }
+.pattern-picker { display:inline-flex; align-items:center; gap:6px; min-width:0; }
+.pattern-picker select { height:32px; border:1px solid var(--line); border-radius:8px; padding:0 6px; color:var(--ink); background:var(--paper-3); font:600 11px var(--font-mono); max-width:142px; cursor:pointer; }
+.pattern-picker select option { color:var(--ink); background:var(--paper-2); }
+.pattern-picker-count { font:500 9px var(--font-mono); color:var(--muted); white-space:nowrap; }
+.pattern-context .pattern-follow { min-height:30px; padding:5px 8px; }
+@media(max-width:440px) { .pattern-picker-count { display:none; } .pattern-context-controls { gap:5px; } .pattern-picker select { max-width:125px; } }
+
+/* Compact buttons, no dropdown: selected source and actual playing source
+   remain distinct when a user explicitly edits another pattern. */
+.pattern-context-controls { flex:1 1 170px; min-width:0; max-width:100%; }
+.pattern-picker { min-width:0; flex:1 1 auto; max-width:100%; }
+.pattern-chip-list { display:flex; flex:0 1 auto; min-width:0; gap:4px; overflow-x:auto; scrollbar-width:thin; overscroll-behavior-inline:contain; padding:2px 0; }
+.pattern-chip { flex:none; position:relative; border:1px solid var(--line); background:var(--paper-3); color:var(--ink); min-width:36px; height:30px; border-radius:7px; padding:0 7px; font:600 11px var(--font-mono); cursor:pointer; }
+.pattern-chip[aria-pressed=true] { border-color:transparent; color:var(--paper); background:var(--ink); }
+.pattern-chip.is-playing::after { content:""; position:absolute; width:4px; height:4px; right:3px; top:3px; border-radius:50%; background:#76c247; }
+.pattern-chip[aria-pressed=true].is-playing::after { background:#76c247; }
+.pattern-picker-empty { color:var(--muted); font:500 11px var(--font-sans); white-space:nowrap; }
+@media(max-width:440px) { .pattern-context-controls { flex:1 1 100%; } .pattern-chip { min-width:34px; } }
+
+/* Pattern shelf: miniature source previews with a strong but calm selection. */
+.pattern-context { display:block; min-width:0; padding:8px 10px 10px; border-radius:12px; background:color-mix(in srgb,var(--ink) 3%,var(--paper)); }
+.pattern-context-head,.pattern-context-title,.pattern-context-actions { display:flex; align-items:center; gap:7px; min-width:0; }
+.pattern-context-head { justify-content:space-between; flex-wrap:wrap; margin-bottom:6px; }
+.pattern-context-title { flex-wrap:wrap; }
+.pattern-context-title .pattern-picker-count { display:inline-grid; place-items:center; min-width:18px; height:18px; border-radius:6px; background:var(--paper-3); font-size:10px; }
+.pattern-context-playing { display:inline-flex; align-items:center; gap:4px; font-size:9px; white-space:nowrap; }
+.pattern-context-playing i { width:5px;height:5px;border-radius:50%;background:#76c247; }
+.pattern-context .pattern-arrange,.pattern-context .pattern-follow { min-height:27px; padding:4px 7px; font-size:10px; }
+.pattern-context .pattern-chip-list { display:flex; gap:6px; max-width:100%; overflow-x:auto; padding:2px 0 3px; }
+.pattern-context .pattern-chip { flex:0 0 80px; position:relative; height:49px; display:grid; grid-template-rows:16px 1fr; gap:4px; padding:5px 7px; border-radius:8px; background:color-mix(in srgb,var(--ink) 8%,var(--paper)); border:1px solid var(--line); color:var(--ink); text-align:left; }
+.pattern-context .pattern-chip-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; font-family:var(--font-mono); width:100%; }
+.pattern-context .pattern-chip-heading strong { font-size:12px; letter-spacing:-.02em; }
+.pattern-context .pattern-chip-heading small { font-size:9px; opacity:.65; margin-right:4px; }
+.pattern-context .pattern-chip-preview { display:block; width:100%; height:100%; min-height:0; opacity:.8; background:color-mix(in srgb,currentColor 6%,transparent); border-radius:3px; padding:2px; }
+.pattern-context .pattern-chip[aria-pressed=true] { border-color:transparent; color:var(--paper); background:var(--ink); }
+.pattern-context .pattern-chip.is-playing::after { width:5px;height:5px;right:4px;top:3px; }
+@media(max-width:440px) { .pattern-context { padding:7px 8px; } .pattern-context .pattern-chip { flex-basis:68px;height:50px; } .pattern-context-head { gap:4px; } }

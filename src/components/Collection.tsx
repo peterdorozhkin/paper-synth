@@ -1,45 +1,27 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, Library, Save, Shuffle, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, Download, Library, Save, Trash2, X } from "lucide-react";
 import { downloadMidi } from "@/lib/midi";
 import { readPreviousLiveDraft, readPreviousSongDraft, type PreviousLiveDraft, type PreviousSongDraft } from "@/lib/grooves";
-import { emptyMutes, sanitizeStoredPage, sanitizeStoredSong } from "@/lib/patterns";
-import { TRACK_IDS, type MuteMap, type Page, type Song } from "@/lib/types";
+import { COLLECTION_KEY, readCollection, type Recording } from "@/lib/collection";
+import { type MuteMap, type Page, type Song } from "@/lib/types";
+import type { SamplerData } from "@/lib/sampler";
 
-export interface Recording {
-  id: string;
-  page: Page;
-  song: Song | null;
-  mutes: MuteMap;
-}
-
-const key = "papersynth.collection.v1";
-
-function readCollection(): Recording[] {
-  const raw = JSON.parse(localStorage.getItem(key) ?? "[]");
-  if (!Array.isArray(raw)) throw new Error("Invalid collection");
-  return raw.map(item => {
-    const page = sanitizeStoredPage(item.page);
-    const song = sanitizeStoredSong(item.song);
-    if (!page || (item.song && !song) || typeof item.id !== "string") throw new Error("Invalid entry");
-    const mutes = emptyMutes();
-    for (const id of TRACK_IDS) mutes[id] = item.mutes?.[id] === true;
-    return { id: item.id, page, song, mutes };
-  });
-}
+export type { Recording } from "@/lib/collection";
 
 interface Props {
   page: Page;
   song: Song | null;
+  samplerData?: SamplerData | null;
   section: string;
   mutes: MuteMap;
   onLoad: (entry: Recording) => void;
-  onNewGroove: () => void;
   notify: (message: string) => void;
 }
 
-export function Collection({ page, song, section, mutes, onLoad, onNewGroove, notify }: Props) {
+export function Collection({ page, song, samplerData, section, mutes, onLoad, notify }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [entries, setEntries] = useState<Recording[]>([]);
   const [previousDraft, setPreviousDraft] = useState<PreviousLiveDraft | null>(null);
@@ -59,7 +41,7 @@ export function Collection({ page, song, section, mutes, onLoad, onNewGroove, no
     setRendering(true);
     try {
       const { downloadWav } = await import("@/lib/wav");
-      await downloadWav(source, arrangement, muted);
+      await downloadWav(source, arrangement, muted, samplerData);
     } catch {
       const message = "WAV export failed. Try a shorter arrangement or another browser.";
       if (dialog.current?.open) setError(message);
@@ -102,7 +84,7 @@ export function Collection({ page, song, section, mutes, onLoad, onNewGroove, no
   function commit(change: (items: Recording[]) => Recording[]) {
     try {
       const next = change(readCollection());
-      localStorage.setItem(key, JSON.stringify(next));
+      localStorage.setItem(COLLECTION_KEY, JSON.stringify(next));
       setEntries(next);
       return true;
     } catch {
@@ -128,7 +110,6 @@ export function Collection({ page, song, section, mutes, onLoad, onNewGroove, no
 
   return (
     <div className="library-tools">
-      <button onClick={onNewGroove} title={song ? "Generate a random song" : "Generate a random beat"}><Shuffle size={15}/> Random</button>
       <button onClick={() => open("browse")}><Library size={15}/> Collection</button>
       <button onClick={() => open("save")}><Save size={15}/> Save</button>
       <button onClick={() => open("export")}><Download size={15}/> Export</button>
@@ -140,7 +121,7 @@ export function Collection({ page, song, section, mutes, onLoad, onNewGroove, no
         {rendering && <p role="status">Rendering WAV…</p>}
         {action === "export" ? (
           <>
-            <p>WAV includes the synth and effects. MIDI exports drum notes on channel 10. Both skip muted voices.</p>
+            <p>WAV includes both enabled instruments with the current sample buffers and effects. MIDI exports drum notes on channel 10. Muted voices are skipped.</p>
             {song && <div className="library-row">
               <div><strong>Song</strong><small>{song.arrangement.length} patterns · includes decay</small></div>
               {formats(page, song, mutes)}
@@ -162,12 +143,15 @@ export function Collection({ page, song, section, mutes, onLoad, onNewGroove, no
                   {action === "browse" ? (isSong ? "Songs" : "Patterns") : (isSong ? "Song" : `Pattern ${section}`)}
                 </button>
               ))}
+              {action === "browse" && <Link href="/songs/" prefetch={false} className="top-link" style={{ marginLeft: "auto", gap: 5 }}>
+                View all songs <ArrowUpRight size={14} aria-hidden="true"/>
+              </Link>}
             </div>}
             {action === "browse" && !songs && previousDraft && (
               <div className="library-row">
-                <div><strong>{previousDraft.page.title}</strong><small>Previous unsaved LIVE draft · {previousDraft.page.bpm} BPM</small></div>
+                <div><strong>{previousDraft.page.title}</strong><small>Previous unsaved pattern draft · {previousDraft.page.bpm} BPM</small></div>
                 <button onClick={() => {
-                  if (!confirm("Restore the previous LIVE draft? The current pattern will be replaced.")) return;
+                  if (!confirm("Restore the previous pattern draft? The current pattern will be replaced.")) return;
                   onLoad({id: "previous-live-draft", ...previousDraft, song: null});
                   dialog.current?.close();
                 }}>Restore draft</button>

@@ -2,6 +2,22 @@ export const SAMPLE_STEPS = 16;
 export const DEFAULT_SAMPLE_SECONDS = 1.5;
 export const MAX_SAMPLE_SECONDS = 8;
 export const PAD_NAMES = ["Haze", "Fragment", "Metal", "Drift"] as const;
+export type SamplePattern = boolean[][];
+const EXISTING_DEMO_HITS = [[0, 10], [4, 13], [7, 15], [2, 12]];
+export const emptySamplePattern = (): SamplePattern => PAD_NAMES.map(() => Array<boolean>(SAMPLE_STEPS).fill(false));
+export function randomizeSamplePattern(): SamplePattern {
+  return PAD_NAMES.map((_, index) => Array.from({length: SAMPLE_STEPS}, (_, step) =>
+    step === (index * 3) % 16 || Math.random() < (index === 0 ? 0.11 : 0.075)));
+}
+export const defaultSamplePattern = (): SamplePattern => EXISTING_DEMO_HITS.map(row => Array.from({length: SAMPLE_STEPS}, (_,step) => row.includes(step)));
+export function sanitizeSamplePattern(value: unknown): SamplePattern | undefined {
+  if (!Array.isArray(value) || value.length !== PAD_NAMES.length) return undefined;
+  return value.map(row => Array.from({length:SAMPLE_STEPS}, (_, step) => Array.isArray(row) && row[step] === true));
+}
+export function samplePatternFor(value?: SamplePattern): SamplePattern {
+  return sanitizeSamplePattern(value) ?? defaultSamplePattern();
+}
+
 
 export interface SampleVoice {
   label?: string;
